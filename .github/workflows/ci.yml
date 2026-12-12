@@ -1,0 +1,32 @@
+name: Application checks
+on:
+  pull_request:
+  push:
+    branches-ignore: [main, preview]
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            mobile/package-lock.json
+            backend/package-lock.json
+      - run: npm ci --prefix mobile && npm ci --prefix backend
+      - run: npm run check --prefix mobile && npm test --prefix mobile && node --test mobile/tests/catalog.mjs
+      - run: npm test --prefix backend && node backend/integration/auth.mjs
+      - run: npm run test:3d --prefix mobile
+        env: {CHROME_PATH: /usr/bin/google-chrome}
+      - run: npm run bundle:mobile --prefix mobile
+      - run: npm audit --prefix mobile --omit=dev --audit-level=critical && npm audit --prefix backend --audit-level=critical
+      - name: Reject tracked signing and environment credentials
+        run: |
+          if git ls-files | grep -Ei '([.](jks|p12|keystore|dpapi|pem)$|(^|/)[.]env($|[.]))' | grep -vE '(^|/)[.]env[.]example$'; then exit 1; fi

@@ -1,0 +1,10 @@
+{
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3"
+  },
+  "name": "gymflow-backend",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node --test tests/*.mjs"
+  }
+}

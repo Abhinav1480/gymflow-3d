@@ -1,0 +1,41 @@
+// Explicit membership keeps a custom exercise from inheriting an unrelated demonstration.
+const groups: Record<string,string> = {
+  bench:'incline-barbell-bench-press dumbbell-floor-press single-arm-dumbbell-floor-press neutral-grip-dumbbell-bench-press dumbbell-squeeze-press alternating-dumbbell-bench-press decline-dumbbell-press smith-machine-bench-press smith-incline-press close-grip-bench-press close-grip-floor-press',
+  push:'incline-push-up knee-push-up decline-push-up paused-push-up staggered-hand-push-up close-grip-incline-push-up kneeling-close-grip-push-up',
+  standingPress:'standing-band-chest-press split-stance-cable-chest-press single-arm-standing-cable-press',
+  chestFly:'flat-dumbbell-fly incline-dumbbell-fly low-to-high-cable-fly chest-height-band-fly',
+  hang:'chin-up neutral-grip-pull-up assisted-pull-up scapular-pull-up hanging-knee-raise',
+  suspendedRow:'inverted-row bent-knee-inverted-row suspension-row',
+  rowing:'chest-supported-dumbbell-row seal-row underhand-barbell-row wide-grip-barbell-row two-arm-bent-over-dumbbell-row landmine-row single-arm-landmine-row single-arm-seated-cable-row wide-grip-seated-cable-row seated-band-row standing-band-row half-kneeling-cable-row bird-dog-row renegade-row',
+  verticalPull:'neutral-grip-lat-pulldown underhand-lat-pulldown single-arm-kneeling-pulldown band-lat-pulldown',
+  pullover:'dumbbell-pullover machine-pullover',
+  shrug:'dumbbell-shrug',
+  curlVariant:'alternating-dumbbell-curl incline-dumbbell-curl seated-dumbbell-curl ez-bar-curl ez-bar-preacher-curl machine-preacher-curl spider-curl cross-body-hammer-curl rope-hammer-curl incline-hammer-curl single-arm-cable-curl behind-body-cable-curl high-cable-curl cable-preacher-curl standing-kettlebell-curl zottman-curl drag-curl isometric-towel-curl barbell-reverse-curl cable-reverse-curl',
+  elbowExt:'single-arm-rope-pushdown reverse-grip-pushdown band-pushdown cross-body-cable-extension single-arm-overhead-cable-extension single-arm-overhead-dumbbell-extension seated-overhead-dumbbell-extension overhead-band-extension lying-ez-bar-triceps-extension lying-dumbbell-triceps-extension floor-dumbbell-triceps-extension incline-triceps-extension dumbbell-kickback cable-kickback band-kickback',
+  dip:'assisted-dip captain-chair-knee-raise',
+  overhead:'seated-dumbbell-shoulder-press single-arm-dumbbell-shoulder-press half-kneeling-kettlebell-press seated-barbell-overhead-press standing-barbell-overhead-press machine-shoulder-press landmine-press half-kneeling-landmine-press band-overhead-press',
+  deltoid:'seated-lateral-raise cable-lateral-raise band-lateral-raise machine-lateral-raise leaning-lateral-raise scaption-raise plate-front-raise cable-front-raise alternating-front-raise reverse-pec-deck chest-supported-reverse-fly cable-reverse-fly band-pull-apart prone-y-raise prone-w-raise',
+  rotation:'side-lying-external-rotation standing-band-external-rotation',
+  squatVariant:'goblet-squat dumbbell-front-squat barbell-front-squat box-squat sit-to-stand heel-elevated-goblet-squat smith-machine-squat hack-squat-machine wall-sit squat-to-reach dumbbell-thruster landmine-squat-to-press medicine-ball-squat-to-press',
+  split:'split-squat dumbbell-split-squat rear-foot-elevated-split-squat forward-lunge walking-lunge lateral-lunge reverse-lunge-to-knee-lift',
+  steps:'lateral-step-up forward-step-down step-up-to-knee-drive low-step-aerobics',
+  legMachine:'single-leg-leg-press single-leg-leg-extension seated-leg-curl standing-single-leg-curl prone-band-leg-curl seated-band-leg-curl leg-press-calf-press',
+  hingeVariant:'dumbbell-romanian-deadlift barbell-romanian-deadlift kettlebell-romanian-deadlift kickstand-romanian-deadlift single-leg-romanian-deadlift supported-single-leg-hinge cable-romanian-deadlift band-good-morning bodyweight-good-morning cable-pull-through sumo-kettlebell-deadlift trap-bar-deadlift elevated-kettlebell-deadlift glute-focused-back-extension',
+  bridgeVariant:'stability-ball-leg-curl sliding-hamstring-curl eccentric-sliding-leg-curl hamstring-bridge-walkout long-lever-heel-bridge isometric-heel-dig hip-thrust dumbbell-hip-thrust barbell-hip-thrust single-leg-hip-thrust single-leg-glute-bridge banded-glute-bridge marching-glute-bridge frog-pump',
+  hipIsolation:'standing-cable-hip-extension quadruped-hip-extension standing-band-hip-extension side-lying-hip-abduction standing-cable-hip-abduction seated-hip-abduction clamshell banded-clamshell',
+  calfVariant:'supported-single-leg-calf-raise standing-dumbbell-calf-raise seated-dumbbell-calf-raise seated-machine-calf-raise standing-machine-calf-raise smith-machine-calf-raise bent-knee-standing-calf-raise step-calf-raise single-leg-seated-calf-raise band-plantar-flexion calf-raise-hold',
+  wrist:'seated-wrist-curl reverse-wrist-curl barbell-wrist-curl forearm-pronation forearm-supination wrist-radial-deviation plate-pinch-hold towel-squeeze hand-gripper-close band-finger-extension',
+  plank:'forearm-plank high-plank kneeling-forearm-plank side-plank bent-knee-side-plank plank-shoulder-tap plank-reach stability-ball-plank side-plank-hip-lift inchworm-walkout',
+  pallof:'pallof-press half-kneeling-pallof-press tall-kneeling-cable-chop low-to-high-cable-lift',
+  supineCore:'supine-heel-tap dead-bug-arm-reach dead-bug-with-ball-press supine-leg-slide abdominal-curl-up reverse-crunch stability-ball-crunch cable-crunch seated-knee-tuck',
+  quadruped:'quadruped-arm-reach quadruped-leg-reach bear-hover bear-crawl',
+  carry:'suitcase-carry standing-suitcase-hold suitcase-march front-rack-carry farmer-carry-with-trap-bar heel-walk toe-walk brisk-walk incline-treadmill-walk easy-jog-in-place backward-sled-drag sled-push',
+  stride:'lateral-band-walk monster-walk low-impact-step-jack jumping-jack step-touch alternating-heel-dig lateral-shuffle',
+  stretchLeg:'standing-quad-stretch side-lying-quad-stretch supine-hamstring-strap-stretch standing-hamstring-stretch seated-figure-four-stretch supine-figure-four-stretch half-kneeling-hip-flexor-stretch adductor-rock-back seated-butterfly-stretch standing-soleus-stretch knee-to-wall-ankle-rock ankle-circles',
+  stretchArm:'open-book-rotation thread-the-needle seated-thoracic-rotation wall-slide doorway-chest-stretch cross-body-shoulder-stretch overhead-triceps-stretch wrist-flexor-stretch wrist-extensor-stretch',
+  cardioMachine:'stationary-cycling recumbent-cycling elliptical-trainer rowing-ergometer',
+};
+export const atlasClips:Record<string,[string,string]> = {};
+for(const [kind,ids] of Object.entries(groups))
+  for(const id of ids.split(' '))atlasClips[id] = [kind,id];
+

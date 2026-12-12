@@ -1,0 +1,75 @@
+{
+  "expo": {
+    "name": "GYMFLOW 3D",
+    "slug": "gymflow-3d",
+    "scheme": "gymflow",
+    "version": "1.1.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "android": {
+      "package": "app.gymflow.training",
+      "versionCode": 2,
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/foreground.png",
+        "backgroundColor": "#151A14"
+      },
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
+      "newArchEnabled": false
+    },
+    "ios": {
+      "bundleIdentifier": "app.gymflow.training",
+      "supportsTablet": true,
+      "buildNumber": "2",
+      "entitlements": {
+        "com.apple.developer.healthkit": true
+      },
+      "infoPlist": {
+        "NSHealthUpdateUsageDescription": "Add only the finished workouts you choose to Apple Health."
+      }
+    },
+    "plugins": [
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true
+        }
+      ],
+      "expo-secure-store",
+      "expo-notifications",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Use your camera to scan food barcodes or check movement on this device.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#151A14",
+          "image": "./assets/foreground.png",
+          "imageWidth": 180
+        }
+      ],
+      "./plugins/withAndroidBuild",
+      "expo-updates"
+    ],
+    "extra": {
+      "gymflow": {
+        "channel": "production",
+        "releaseRepo": ""
+      },
+      "eas": {
+        "projectId": "16d19367-9004-48a9-b3d0-9aad524fcf91"
+      }
+    },
+    "owner": "abhinav_1480"
+  }
+}

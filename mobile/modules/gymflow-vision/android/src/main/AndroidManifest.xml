@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.health.WRITE_EXERCISE"/>
+  <application>
+    <activity android:name="expo.modules.gymflowvision.HealthRationaleActivity" android:exported="false"/>
+    <activity-alias android:name="expo.modules.gymflowvision.HealthPermissionsUsage" android:exported="true" android:targetActivity="expo.modules.gymflowvision.HealthRationaleActivity" android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+      <intent-filter><action android:name="android.intent.action.VIEW_PERMISSION_USAGE"/><category android:name="android.intent.category.HEALTH_PERMISSIONS"/></intent-filter>
+    </activity-alias>
+    <receiver android:name="expo.modules.gymflowvision.WorkoutWidget" android:exported="false" android:label="@string/gymflow_widget_name">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/gymflow_widget_info"/>
+    </receiver>
+  </application>
+</manifest>

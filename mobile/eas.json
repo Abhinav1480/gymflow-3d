@@ -1,0 +1,42 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "local"
+  },
+  "build": {
+    "development": {
+      "distribution": "internal",
+      "channel": "development",
+      "environment": "development",
+      "env": {
+        "GYMFLOW_UPDATE_CHANNEL": "development",
+        "APP_VARIANT": "development"
+      },
+      "developmentClient": true
+    },
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "channel": "preview",
+      "environment": "preview",
+      "env": {
+        "GYMFLOW_UPDATE_CHANNEL": "preview"
+      }
+    },
+    "production": {
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "ios": {
+        "simulator": false
+      },
+      "channel": "production",
+      "environment": "production",
+      "env": {
+        "GYMFLOW_UPDATE_CHANNEL": "production"
+      }
+    }
+  }
+}

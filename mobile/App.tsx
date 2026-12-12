@@ -1,0 +1,645 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  AppState,
+  BackHandler,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StatusBar,
+  Text,
+  View,
+} from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import Feather from '@expo/vector-icons/Feather';
+import * as Haptics from 'expo-haptics';
+import * as Splash from 'expo-splash-screen';
+import type { Session } from '@supabase/supabase-js';
+import { LanguageContext } from './src/language';
+import Onboarding from './src/Onboarding';
+import { ApplicationUpdates, UpdateCheckRecorder } from './src/ApplicationUpdates';
+import { restartBlock } from './src/updateModel';
+import ProfileView, { unregisterPush } from './src/ProfileView';
+import Training from './src/Training';
+import Trainer from './src/Trainer';
+import Wellness, { emptyWellness, getWellnessSummary } from './src/Wellness';
+import {
+  applyReminders,
+  clearWellnessNotifications,
+} from './src/wellness/notifications';
+import { syncWorkoutWidget } from './src/wellness/widget';
+import { FormAssistant } from './src/wellness/FormAssistant';
+import { Home, copy, type Screen } from './src/Home';
+import {
+  cloud,
+  load,
+  save,
+  erase,
+  sync,
+  type Journal,
+  type Profile,
+} from './src/storage';
+import { initialTraining, todayPlan, startSession } from './src/trainingModel';
+import {
+  Page,
+  Card,
+  Label,
+  Title,
+  Body,
+  Button,
+  dark,
+  bright,
+  Theme,
+} from './src/ui';
+
+Splash.setOptions({ duration: 400, fade: true });
+void Splash.preventAutoHideAsync().catch(() => {});
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const tabs = ['home', 'workouts', 'explore', 'nutrition', 'profile'] as const;
+const icons = ['home', 'calendar', 'box', 'coffee', 'user'] as const;
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <UpdateCheckRecorder />
+      <Root />
+    </SafeAreaProvider>
+  );
+}
+function Root() {
+  const [journal, setJournal] = useState<Journal | null>(null),
+    [session, setSession] = useState<Session | null>(null),
+    [screen, screenTo] = useState<Screen>('home');
+  const [loading, wait] = useState(true),
+    [error, fail] = useState(''),
+    [status, setStatus] = useState('Saved on device'),
+    [edit, setEdit] = useState(false),
+    [attempt, retry] = useState(0);
+  const [demo, demoTo] = useState<string>(),
+    [muscle, setMuscle] = useState<string>();
+  const owner = useRef('guest'),
+    current = useRef<Journal | null>(null),
+    writes = useRef(Promise.resolve()),
+    busySync = useRef(false),
+    epoch = useRef(0),
+    initialized = useRef(false);
+  useEffect(() => {
+    if (!loading)
+      void syncWorkoutWidget(journal?.training).catch(() =>
+        setStatus('Could not refresh the home screen widget'),
+      );
+  }, [loading, journal?.training.week, journal?.training.exceptions]);
+  useEffect(() => {
+    if (loading || !journal) return;
+    const days = journal.training.week.flatMap((r, i) =>
+      r.items.length ? [i] : [],
+    );
+    const exceptions = Object.fromEntries(
+      Object.entries(journal.training.exceptions).map(([date, r]) => [
+        date,
+        r.items.length > 0,
+      ]),
+    );
+    const refresh = () =>
+      void applyReminders(
+        journal.wellness.reminders,
+        days,
+        exceptions,
+        false,
+      ).catch(() => setStatus('Reminder schedule needs attention'));
+    refresh();
+    const watch = AppState.addEventListener('change', (s) => {
+      if (s === 'active') refresh();
+    });
+    return () => watch.remove();
+  }, [
+    loading,
+    journal?.training.week,
+    journal?.training.exceptions,
+    journal?.wellness.reminders,
+  ]);
+  const show = (j: Journal | null) => {
+    current.current = j;
+    setJournal(j);
+  };
+  const persist = (j: Journal) => {
+    const id = owner.current;
+    show(j);
+    setStatus('Saving…');
+    writes.current = writes.current.catch(() => {}).then(() => save(id, j));
+    void writes.current
+      .then(() => {
+        if (owner.current === id) setStatus('Saved on device');
+      })
+      .catch((e) => {
+        if (owner.current === id) {
+          setStatus('Local save failed');
+          Alert.alert('Could not save your changes', message(e));
+        }
+      });
+  };
+  const go = (s: Screen) => {
+    setEdit(false);
+    setMuscle(undefined);
+    demoTo(undefined);
+    screenTo(s);
+    void Haptics.selectionAsync().catch(() => {});
+  };
+  useEffect(() => {
+    let live = true;
+    initialized.current = false;
+    async function switchUser(s: Session | null) {
+      const id = s?.user.id ?? 'guest';
+      if (initialized.current && id === owner.current) {
+        if (live) setSession(s);
+        return;
+      }
+      initialized.current = true;
+      const ticket = ++epoch.current;
+      owner.current = id;
+      if (!live) return;
+      wait(true);
+      fail('');
+      setSession(s);
+      setEdit(false);
+      screenTo('home');
+      show(null);
+      try {
+        await writes.current.catch(() => {});
+        let j = await load(id);
+        if (s) {
+          try {
+            const result = await sync(s);
+            if (result === 'restored') j = await load(id);
+            if (!j) {
+              const guest = await load('guest');
+              if (guest) {
+                await save(id, guest);
+                j = guest;
+                await erase('guest');
+              }
+            }
+            setStatus(
+              result === 'conflict'
+                ? 'Another device has newer changes'
+                : 'Account journal ready',
+            );
+          } catch (e) {
+            if (!j) throw e;
+            setStatus('Offline · saved on device');
+          }
+        } else setStatus('Saved on device');
+        if (live && ticket === epoch.current) show(j);
+      } catch (e) {
+        if (live && ticket === epoch.current) fail(message(e));
+      } finally {
+        if (live && ticket === epoch.current) {
+          wait(false);
+          void Splash.hideAsync().catch(() => {});
+        }
+      }
+    }
+    const sub = cloud?.auth.onAuthStateChange((_event, s) => {
+      setTimeout(() => {
+        if (live) void switchUser(s);
+      }, 0);
+    }).data.subscription;
+    if (!cloud) void switchUser(null);
+    else
+      cloud.auth
+        .getSession()
+        .then(({ data, error: e }) => {
+          if (!live) return;
+          if (e) throw e;
+          void switchUser(data.session);
+        })
+        .catch((e) => {
+          if (live) {
+            fail(message(e));
+            wait(false);
+            void Splash.hideAsync();
+          }
+        });
+    const life = AppState.addEventListener('change', (v) => {
+      if (v === 'active') cloud?.auth.startAutoRefresh();
+      else cloud?.auth.stopAutoRefresh();
+    });
+    return () => {
+      live = false;
+      sub?.unsubscribe();
+      life.remove();
+    };
+  }, [attempt]);
+  async function backup(manual = false) {
+    if (!session || busySync.current) return;
+    const id = session.user.id;
+    busySync.current = true;
+    try {
+      await writes.current;
+      const before = current.current;
+      const result = await sync(session);
+      if (id !== owner.current) return;
+      if (result === 'restored') {
+        const restored = await load(id);
+        if (before === current.current) show(restored);
+      }
+      if (result === 'conflict') {
+        setStatus('Sync paused · another device has changes');
+        if (manual)
+          Alert.alert(
+            'Choose a journal',
+            'Export your local journal first if you want to keep both copies. Restoring replaces this device’s journal.',
+            [
+              { text: 'Keep local', style: 'cancel' },
+              {
+                text: 'Restore cloud copy',
+                onPress: async () => {
+                  try {
+                    await writes.current;
+                    const result = await sync(session, true);
+                    if (result !== 'restored')
+                      throw new Error('The journal changed. Try again.');
+                    const restored = await load(id);
+                    if (owner.current === id) {
+                      show(restored);
+                      setStatus('Cloud copy restored');
+                    }
+                  } catch (e) {
+                    Alert.alert('Restore failed', message(e));
+                  }
+                },
+              },
+            ],
+          );
+      } else setStatus('Cloud backup current');
+    } catch (e) {
+      setStatus('Saved on device · backup pending');
+      if (manual) throw e;
+    } finally {
+      busySync.current = false;
+    }
+  }
+  useEffect(() => {
+    if (!journal || !session) return;
+    const timer = setTimeout(() => {
+      void backup();
+    }, 1800);
+    const repeat = setInterval(() => {
+      void backup();
+    }, 60000);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(repeat);
+    };
+  }, [journal, session]);
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (edit) {
+        setEdit(false);
+        return true;
+      }
+      if (screen !== 'home') {
+        go('home');
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [edit, screen]);
+  function applyProfile(profile: Profile) {
+    if (journal) persist({ ...journal, profile });
+    else
+      persist({
+        version: 1,
+        profile,
+        training: initialTraining(profile),
+        wellness: emptyWellness,
+        light: false,
+        language: 'English',
+        playlist: '',
+      });
+    setEdit(false);
+    go('home');
+  }
+  async function logout() {
+    await writes.current;
+    await unregisterPush();
+    await clearWellnessNotifications();
+    const r = await cloud?.auth.signOut({ scope: 'local' });
+    if (r?.error) throw r.error;
+  }
+  async function remove() {
+    await writes.current;
+    const id = owner.current;
+    if (session && cloud) {
+      const r = await cloud.rpc('delete_my_account');
+      if (r.error) throw r.error;
+    }
+    await clearWellnessNotifications();
+    await erase(id);
+    if (session) {
+      await cloud?.auth.signOut({ scope: 'local' });
+    }
+    show(null);
+    go('home');
+  }
+  const c = journal?.light ? bright : dark,
+    t = copy[journal?.language ?? 'English'];
+  const quick = () => {
+    if (!journal) return;
+    if (journal.training.active) {
+      go('session');
+      return;
+    }
+    const r = todayPlan(journal.training);
+    if (!r.items.length) {
+      go('recovery');
+      return;
+    }
+    persist({
+      ...journal,
+      training: { ...journal.training, active: startSession(r) },
+    });
+    go('session');
+  };
+  const tab = tabs.includes(screen as (typeof tabs)[number])
+    ? screen
+    : ['session', 'analytics', 'assistant'].includes(screen)
+      ? 'workouts'
+      : 'profile';
+  return (
+    <LanguageContext.Provider value={journal?.language ?? 'English'}>
+      <Theme.Provider value={c}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+          <StatusBar
+            barStyle={journal?.light ? 'dark-content' : 'light-content'}
+            backgroundColor={c.bg}
+          />
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
+            {loading ? (
+              <View
+                style={{
+                  flex: 1,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 16,
+                }}
+              >
+                <Image
+                  source={require('./assets/icon.png')}
+                  style={{ width: 86, height: 86, borderRadius: 20 }}
+                />
+                <ActivityIndicator color={c.accent} />
+              </View>
+            ) : error ? (
+              <Page>
+                <Title>Journal unavailable</Title>
+                <Body>{error}</Body>
+                <Button title="Try again" onPress={() => retry(attempt + 1)} />
+              </Page>
+            ) : !journal || edit ? (
+              <Onboarding
+                initial={journal?.profile}
+                onDone={applyProfile}
+                onBack={journal ? () => setEdit(false) : undefined}
+              />
+            ) : (
+              <>
+                <View
+                  style={{
+                    paddingHorizontal: 19,
+                    paddingVertical: 9,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    borderBottomWidth: 0.5,
+                    borderColor: c.line,
+                  }}
+                >
+                  <Pressable
+                    accessibilityLabel="Home"
+                    onPress={() => go('home')}
+                    style={{
+                      flexDirection: 'row',
+                      gap: 9,
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Image
+                      source={require('./assets/icon.png')}
+                      style={{ width: 34, height: 34, borderRadius: 9 }}
+                    />
+                    <Text
+                      style={{
+                        fontSize: 18,
+                        fontStyle: 'italic',
+                        fontWeight: '900',
+                        letterSpacing: -0.6,
+                        color: c.ink,
+                      }}
+                    >
+                      GYMFLOW{' '}
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          color: journal.light ? '#4D681A' : c.accent,
+                        }}
+                      >
+                        3D
+                      </Text>
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Reminder settings"
+                    onPress={() => go('reminders')}
+                    style={{ padding: 9 }}
+                  >
+                    <Feather name="bell" size={20} color={c.ink} />
+                  </Pressable>
+                </View>
+                <View style={{ flex: 1 }}>
+                  {screen === 'home' ? (
+                    <Home j={journal} go={go} quick={quick} />
+                  ) : screen === 'explore' ? (
+                    <Page>
+                      <Label>MOVEMENT LAB</Label>
+                      <Title>3D Explore</Title>
+                      <Trainer
+                        exercise={demo}
+                        explorer={!demo}
+                        onMuscleSelect={(v) => {
+                          go('workouts');
+                          setMuscle(v);
+                        }}
+                      />
+                    </Page>
+                  ) : screen === 'updates' ? (
+                      <ApplicationUpdates signedIn={Boolean(session)} activeWorkout={Boolean(journal.training.active)}
+                        back={() => go('profile')}
+                        prepareRestart={async () => {
+                          const journalOwner = owner.current;
+                          // Drain writes in case another edit queued while the first promise settled.
+                          do { const pending = writes.current; await pending; if (pending === writes.current) break; } while (true);
+                          const blocked = restartBlock(Boolean(current.current?.training.active), busySync.current);
+                          if (blocked || journalOwner !== owner.current) throw Error(blocked || 'The account changed. Check again.');
+                        }}/>
+                    ) : screen === 'profile' ? (
+                    <ProfileView
+                      j={journal}
+                      update={persist}
+                      go={go}
+                      edit={() => setEdit(true)}
+                      session={session}
+                      status={status}
+                      sync={() => backup(true)}
+                      remove={remove}
+                      logout={logout}
+                    />
+                  ) : screen === 'form' ? (
+                    <FormAssistant light={journal.light} />
+                  ) : screen === 'achievements' ? (
+                    <Achievements j={journal} />
+                  ) : screen === 'nutrition' ||
+                    screen === 'reminders' ||
+                    screen === 'recovery' ? (
+                    <Wellness
+                      section={screen}
+                      light={journal.light}
+                      workoutDays={journal.training.week.flatMap((r, i) =>
+                        r.items.length ? [i] : [],
+                      )}
+                      value={journal.wellness}
+                      onPlanner={() => go('workouts')}
+                      onChange={(wellness) =>
+                        persist({ ...current.current!, wellness })
+                      }
+                    />
+                  ) : (
+                    <Training
+                      view={screen}
+                      data={journal.training}
+                      profile={journal.profile}
+                      notifications={journal.wellness.reminders}
+                      protein={getWellnessSummary(journal.wellness).protein}
+                      light={journal.light}
+                      muscle={muscle}
+                      onDemo={(id) => {
+                        go('explore');
+                        demoTo(id);
+                      }}
+                      onChange={(training) =>
+                        persist({ ...current.current!, training })
+                      }
+                    />
+                  )}
+                </View>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    backgroundColor: c.surface,
+                    borderTopWidth: 0.6,
+                    borderColor: c.line,
+                  }}
+                >
+                  {tabs.map((v, i) => {
+                    const selected = v === tab;
+                    return (
+                      <Pressable
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected }}
+                        key={v}
+                        onPress={() => go(v)}
+                        style={{
+                          flex: 1,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 4,
+                          minHeight: 60,
+                          paddingVertical: 5,
+                        }}
+                      >
+                        <View
+                          style={{
+                            borderRadius: 11,
+                            backgroundColor: selected
+                              ? c.accent
+                              : 'transparent',
+                            paddingVertical: 3,
+                            paddingHorizontal: 11,
+                          }}
+                        >
+                          <Feather
+                            name={icons[i]}
+                            size={19}
+                            color={selected ? c.accentInk : c.muted}
+                          />
+                        </View>
+                        <Text
+                          style={{
+                            fontSize: 10,
+                            fontWeight: selected ? '800' : '600',
+                            color: selected ? c.ink : c.muted,
+                          }}
+                        >
+                          {t[i]}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </>
+            )}
+          </KeyboardAvoidingView>
+        </SafeAreaView>
+      </Theme.Provider>
+    </LanguageContext.Provider>
+  );
+}
+function Achievements({ j }: { j: Journal }) {
+  const sessions = j.training.history.filter((s) =>
+    s.items.some((i) => i.records.length),
+  );
+  const dates = new Set(
+    sessions.map((s) => new Date(s.started).toDateString()),
+  );
+  const awards = [
+    [
+      'First session',
+      sessions.length > 0,
+      'Log your first workout set and finish the session.',
+    ],
+    [
+      'Recovery check-in',
+      Object.keys(j.wellness.recovery).length > 0,
+      'Take a moment to check in on your recovery.',
+    ],
+    [
+      'Movement library',
+      j.training.favorites.length >= 5,
+      'Save five exercises you want to learn.',
+    ],
+    [
+      'Training rhythm',
+      dates.size >= 3,
+      'Record activity on three different days, at your own pace.',
+    ],
+  ] as const;
+  return (
+    <Page>
+      <Title>Achievements</Title>
+      {awards.map(([title, done, detail]) => (
+        <Card key={title}>
+          <Label>{done ? 'EARNED' : 'IN PROGRESS'}</Label>
+          <Title>{title}</Title>
+          <Body>{detail}</Body>
+        </Card>
+      ))}
+    </Page>
+  );
+}
+

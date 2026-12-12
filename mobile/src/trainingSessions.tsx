@@ -1,0 +1,695 @@
+import {useTranslate,useLocale} from './language';
+import React, { useEffect, useState } from 'react';
+import { Alert, Pressable, View } from 'react-native';
+import * as Speech from 'expo-speech';
+import Trainer, { hasTrainerAnimation } from './Trainer';
+import {
+  Button,
+  Card,
+  Field,
+  Page,
+  Row,
+  T,
+  durationText,
+  useColors,
+} from './trainingUi';
+import {
+  alternatives,
+  assistantAnswer,
+  dateKey,
+  elapsed,
+  exercises,
+  finishSession,
+  numberOfSets,
+  offsetDate,
+  pauseSession,
+  prescription,
+  resumeSession,
+  sessionItem,
+} from './trainingModel';
+import type {
+  Session,
+  SessionItem,
+  TrainingData,
+  TrainingProfile,
+} from './trainingModel';
+import { Library } from './ExerciseLibrary';
+import { cancelRestEnd, scheduleRestEnd } from './wellness/notifications';
+import type { Preferences } from './wellness/model';
+
+let restJobs = Promise.resolve();
+function syncRestTimer(id: string, end: number | null, settings?: Preferences) {
+  restJobs = restJobs
+    .then(async () => {
+      await cancelRestEnd(id);
+      if (end && settings) await scheduleRestEnd(settings, end, id);
+    })
+    .catch(() => {});
+}
+export function Live({
+  data,
+  onChange,
+  onExit,
+  profile,
+  notifications,
+}: {
+  data: TrainingData;
+  onChange: (data: TrainingData) => void;
+  onExit: () => void;
+  profile: TrainingProfile;
+  notifications?: Preferences;
+}) {
+  const tr=useTranslate(), locale=useLocale();
+  const s = data.active!,
+    item = s.items[s.current],
+    all = [...exercises, ...data.custom],
+    e = all.find((v) => v.id === item?.exerciseId);
+  const [now, clock] = useState(Date.now()),
+    [reps, setReps] = useState(String(item?.reps ?? 8)),
+    [weight, setWeight] = useState('0');
+  const [mode, pick] = useState<null | 'add' | 'replace'>(null),
+    [edit, setEdit] = useState<number | null>(null),
+    [spoken, speak] = useState(false),
+    [restLength, setRest] = useState(60);
+  useEffect(() => {
+    if (s.runningSince === null) return;
+    const tick = setInterval(() => clock(Date.now()), 500);
+    return () => clearInterval(tick);
+  }, [s.runningSince]);
+  useEffect(() => {
+    setReps(String(item?.reps ?? 8));
+    setWeight('0');
+    setEdit(null);
+    if (spoken && e) Speech.speak(tr(e.name) + '. ' + tr(e.cue),{language:locale});
+    return () => {
+      void Speech.stop();
+    };
+  }, [s.current, item?.exerciseId, spoken,locale]);
+  const paused = s.runningSince === null,
+    remaining = paused
+      ? s.remainingRest
+      : Math.max(0, (s.restUntil ?? 0) - now),
+    timerId = 'rest-' + s.id;
+  const update = (next: Session) => {
+    if (next.restUntil !== s.restUntil)
+      syncRestTimer(timerId, next.restUntil, notifications);
+    onChange({ ...data, active: next });
+  };
+  const replaceItem = (v: SessionItem) =>
+    s.items.map((i, j) => (j === s.current ? v : i));
+  function next(skip: boolean) {
+    update({
+      ...s,
+      current: Math.min(s.current + 1, s.items.length),
+      items: item ? replaceItem({ ...item, skipped: skip }) : s.items,
+      restUntil: null,
+      remainingRest: 0,
+    });
+  }
+  const valid =
+    /^\d+$/.test(reps) &&
+    +reps >= 1 &&
+    +reps <= 3600 &&
+    /^(\d+(\.\d*)?|\.\d+)$/.test(weight) &&
+    Number.isFinite(+weight) &&
+    +weight >= 0;
+  function record() {
+    if (!item || !valid || paused) return;
+    const at = Date.now(),
+      entry = { reps: +reps, kg: +weight, at };
+    const records =
+      edit === null
+        ? [...item.records, entry]
+        : item.records.map((r, i) => (i === edit ? { ...entry, at: r.at } : r));
+    update({
+      ...s,
+      items: replaceItem({ ...item, records }),
+      restUntil:
+        edit === null && restLength > 0 ? at + restLength * 1000 : s.restUntil,
+    });
+    setEdit(null);
+    clock(at);
+  }
+  function end() {
+    Alert.alert(
+      tr('End session?'),
+      numberOfSets(s)
+        ? tr('Your recorded sets and journal will be saved.')
+        : tr('You have no recorded sets. This session will be discarded.'),
+      [
+        { text: tr('Keep session') },
+        {
+          text: tr('End session'),
+          onPress: () => {
+            syncRestTimer(timerId, null);
+            onChange({
+              ...data,
+              active: null,
+              history: numberOfSets(s)
+                ? [finishSession(s), ...data.history]
+                : data.history,
+            });
+            onExit();
+          },
+        },
+      ],
+    );
+  }
+  if (mode) {
+    const pool = mode === 'replace' && e ? alternatives(e, all, profile) : all;
+    return (
+      <Library
+        header={<Button title="‹ Back to session" onPress={() => pick(null)} />}
+        all={pool}
+        choosing
+        data={data}
+        onChoose={(choice) => {
+          const addition = sessionItem(prescription(choice.id));
+          let items = s.items.slice(),
+            current = s.current;
+          if (mode === 'add') items.push(addition);
+          else if (item.records.length) {
+            items.splice(s.current + 1, 0, addition);
+            current++;
+          } else items[s.current] = addition;
+          update({ ...s, items, current, restUntil: null, remainingRest: 0 });
+          pick(null);
+        }}
+      />
+    );
+  }
+  const previous = data.history
+    .flatMap((h) => h.items)
+    .find((i) => i.exerciseId === e?.id && i.records.length);
+  return (
+    <Page>
+      <Row>
+        <Button title="‹ Planner" onPress={onExit} />
+        <Button
+          title={paused ? 'Resume' : 'Pause'}
+          active={paused}
+          onPress={() => {
+            clock(Date.now());
+            update(paused ? resumeSession(s) : pauseSession(s));
+          }}
+        />
+        <Button title="End" onPress={end} />
+      </Row>
+      <T kind="label">
+        {paused ? 'PAUSED' : 'LIVE SESSION'} / {durationText(elapsed(s, now))}
+      </T>
+      <T kind="title">{e?.name ?? 'Session review'}</T>
+      <T kind="dim">
+        {s.name} · {numberOfSets(s)} sets logged
+      </T>
+      {e && item ? (
+        <>
+          <Card>
+            <T kind="label">
+              {tr('Exercise')} {s.current + 1} / {s.items.length}
+            </T>
+            <T>{e.cue}</T>
+            <T kind="dim">
+              {e.breathing} {e.safety}
+            </T>
+            <Row>
+              <Button
+                title={spoken ? 'Voice cues on' : 'Voice cues off'}
+                active={spoken}
+                onPress={() => speak(!spoken)}
+              />
+            </Row>
+          </Card>
+          {hasTrainerAnimation(e.id) && <Trainer exercise={e.id} compact />}
+          <Card>
+            <T kind="h">
+              {edit === null ? 'Record a set' : tr('Edit set')+' '+(edit + 1)}
+            </T>
+            <T kind="dim">
+              {item.sets} planned sets × {item.reps} {e.unit} ·{' '}
+              {item.records.length} logged
+            </T>
+            {previous && (
+              <T kind="dim">
+                {tr('Previous session')} ·{' '}
+                {previous.records
+                  .map(
+                    (r) =>
+                      r.reps +
+                      ' ' +
+                      tr(e.unit) +
+                      (r.kg ? ' · ' + r.kg + ' kg' : ''),
+                  )
+                  .join(', ')}
+              </T>
+            )}
+            <Row>
+              <View style={{ flex: 1 }}>
+                <T>{e.unit === 'sec' ? 'Seconds' : 'Reps'}</T>
+                <Field
+                  value={reps}
+                  onChangeText={setReps}
+                  keyboardType="number-pad"
+                  accessibilityLabel="Recorded amount"
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <T>Load (kg)</T>
+                <Field
+                  value={weight}
+                  onChangeText={setWeight}
+                  keyboardType="decimal-pad"
+                  accessibilityLabel="Recorded weight"
+                />
+              </View>
+            </Row>
+            <Row>
+              <Button
+                title={edit === null ? 'Log set' : 'Save changes'}
+                active
+                disabled={!valid || paused}
+                onPress={record}
+              />
+              {edit !== null && (
+                <Button title="Cancel" onPress={() => setEdit(null)} />
+              )}
+            </Row>
+            {item.records.map((r, i) => (
+              <Button
+                key={r.at + '-' + i}
+                title={
+                  tr('Workout set')+' ' +
+                  (i + 1) +
+                  '  ·  ' +
+                  r.reps +
+                  ' ' +
+                  tr(e.unit) +
+                  '  ·  ' +
+                  r.kg +
+                  ' kg   ✎'
+                }
+                onPress={() => {
+                  setEdit(i);
+                  setReps(String(r.reps));
+                  setWeight(String(r.kg));
+                }}
+              />
+            ))}
+          </Card>
+          <Card>
+            <T kind="label">REST TIMER</T>
+            <T kind="h">
+              {remaining > 0 ? durationText(remaining) : 'Ready when you are'}
+            </T>
+            <Row>
+              {[0, 30, 60, 90, 120].map((n) => (
+                <Button
+                  key={n}
+                  active={restLength === n}
+                  title={n ? n + 's' : 'Off'}
+                  onPress={() => setRest(n)}
+                />
+              ))}
+            </Row>
+            {remaining > 0 && (
+              <Button
+                title="End rest"
+                onPress={() =>
+                  update({ ...s, restUntil: null, remainingRest: 0 })
+                }
+              />
+            )}
+          </Card>
+          <Row>
+            <Button
+              active
+              title={
+                s.current + 1 < s.items.length
+                  ? 'Next exercise'
+                  : 'Review session'
+              }
+              onPress={() => next(false)}
+            />
+            <Button title="Skip" onPress={() => next(true)} />
+            <Button title="Replace" onPress={() => pick('replace')} />
+          </Row>
+          {s.items[s.current + 1] && (
+            <T kind="dim">
+              {tr('Up next')} ·{' '}
+              {
+                all.find((v) => v.id === s.items[s.current + 1].exerciseId)
+                  ?.name
+              }
+            </T>
+          )}
+        </>
+      ) : (
+        <Card>
+          <T kind="h">Recorded movements</T>
+          {s.items.map((it, j) => (
+            <Button
+              key={j}
+              title={
+                tr(all.find((v) => v.id === it.exerciseId)?.name ??
+                  it.exerciseId) +
+                ' · ' +
+                it.records.length +
+                ' '+tr('Sets')
+              }
+              onPress={() => update({ ...s, current: j })}
+            />
+          ))}
+        </Card>
+      )}
+      <Button title="+ Add exercise" onPress={() => pick('add')} />
+      <Card>
+        <T kind="h">Session journal</T>
+        <Field
+          multiline
+          value={s.note}
+          onChangeText={(note) => update({ ...s, note })}
+          maxLength={4000}
+          placeholder="How did this session feel?"
+        />
+      </Card>
+      <Button active title="Finish & save" onPress={end} />
+    </Page>
+  );
+}
+export function Coach({
+  data,
+  profile,
+  protein,
+}: {
+  data: TrainingData;
+  profile: TrainingProfile;
+  protein?: number;
+}) {
+  const [q, setQ] = useState(''),
+    [messages, setMessages] = useState<{ q: string; a: string }[]>([]);
+  function ask(input: string) {
+    if (!input.trim()) return;
+    setMessages([
+      ...messages,
+      { q: input.trim(), a: assistantAnswer(input, data, profile, protein) },
+    ]);
+    setQ('');
+  }
+  return (
+    <Page>
+      <T kind="label">OFFLINE ASSISTANT</T>
+      <T kind="title">Training companion</T>
+      <Row>
+        {[
+          'What is my plan today?',
+          'Which exercises train my chest?',
+          'When is my next rest day?',
+          'How consistent have I been?',
+        ].map((s) => (
+          <Button key={s} title={s} onPress={() => ask(s)} />
+        ))}
+      </Row>
+      {messages.map((m, i) => (
+        <Card key={i}>
+          <T kind="label">YOU</T>
+          <T>{m.q}</T>
+          <T kind="label">GYMFLOW</T>
+          <T>{m.a}</T>
+        </Card>
+      ))}
+      <Field
+        value={q}
+        onChangeText={setQ}
+        maxLength={400}
+        onSubmitEditing={() => ask(q)}
+        placeholder="Ask about your plan or an exercise"
+      />
+      <Button title="Ask" active disabled={!q.trim()} onPress={() => ask(q)} />
+    </Page>
+  );
+}
+export function Insights({ data }: { data: TrainingData }) {
+  const [period, setPeriod] = useState(7),
+    [selected, select] = useState<string | null>(null),
+    [movement, setMovement] = useState(''),
+    c = useColors();
+  const days = Array.from({ length: period }, (_, i) =>
+      dateKey(offsetDate(i - period + 1)),
+    ),
+    all = [...exercises, ...data.custom];
+  const entries = data.history.filter((s) =>
+      days.includes(dateKey(new Date(s.started))),
+    ),
+    grouped = days.map((d) =>
+      entries.filter((e) => dateKey(new Date(e.started)) === d),
+    );
+  const minutes = grouped.map((group) =>
+    Math.round(group.reduce((sum, e) => sum + e.elapsedMs / 60000, 0)),
+  );
+  const records = entries.flatMap((s) => s.items),
+    muscles: Record<string, number> = {};
+  for (const i of records) {
+    const key = all.find((e) => e.id === i.exerciseId)?.muscle ?? 'Custom';
+    muscles[key] = (muscles[key] ?? 0) + i.records.length;
+  }
+  const logged = Array.from(
+      new Set(records.filter((i) => i.records.length).map((i) => i.exerciseId)),
+    ),
+    maxSets = Math.max(1, ...Object.values(muscles));
+  const selectedRows = entries.filter(
+    (s) =>
+      (!selected || selected === dateKey(new Date(s.started))) &&
+      (!movement ||
+        s.items.some((i) => i.exerciseId === movement && i.records.length)),
+  );
+  return (
+    <Page>
+      <T kind="label">TRAINING INSIGHTS</T>
+      <T kind="title">Your progress</T>
+      <Row>
+        {[7, 30].map((n) => (
+          <Button
+            title={n + ' days'}
+            key={n}
+            active={period === n}
+            onPress={() => {
+              setPeriod(n);
+              select(null);
+              setMovement('');
+            }}
+          />
+        ))}
+      </Row>
+      <Card>
+        <T kind="h">{entries.length} sessions</T>
+        <T>
+          {grouped.filter((g) => g.length).length} active days ·{' '}
+          {entries.reduce((sum, e) => sum + numberOfSets(e), 0)} recorded sets
+        </T>
+      </Card>
+      <Card>
+        <T kind="h">Workout duration</T>
+        <T kind="dim">Minutes per day · tap a point to inspect</T>
+        <Trend
+          minutes={minutes}
+          days={days}
+          onSelect={(d) => select(selected === d ? null : d)}
+        />
+        {selected && (
+          <T>
+            {selected} · {minutes[days.indexOf(selected)] ?? 0} min
+          </T>
+        )}
+      </Card>
+      <Card>
+        <T kind="h">Activity calendar</T>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+          {days.map((d, i) => (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={d + ', ' + grouped[i].length + ' sessions'}
+              key={d}
+              onPress={() => select(selected === d ? null : d)}
+              style={{
+                alignItems: 'center',
+                padding: 5,
+                minWidth: 34,
+                borderWidth: 1,
+                borderColor: selected === d ? c.accent : c.line,
+                borderRadius: 8,
+                backgroundColor: grouped[i].length ? c.chip : c.bg,
+              }}
+            >
+              <T>{Number(d.slice(-2))}</T>
+            </Pressable>
+          ))}
+        </View>
+      </Card>
+      <Card>
+        <T kind="h">Sets by muscle group</T>
+        {Object.entries(muscles)
+          .filter(([, n]) => n > 0)
+          .sort((a, b) => b[1] - a[1])
+          .map(([k, v]) => (
+            <View key={k}>
+              <T>
+                {k} · {v}
+              </T>
+              <View
+                style={{
+                  width: ((100 * v) / maxSets + '%') as `${number}%`,
+                  backgroundColor: c.accent,
+                  height: 5,
+                  borderRadius: 4,
+                  marginTop: 4,
+                }}
+              />
+            </View>
+          ))}
+        {!logged.length && (
+          <T kind="dim">Log a set to see its muscle group here.</T>
+        )}
+      </Card>
+      <T kind="h">Exercise history</T>
+      <Row>
+        <Button
+          title="All exercises"
+          active={!movement}
+          onPress={() => setMovement('')}
+        />
+        {logged.map((id) => (
+          <Button
+            title={all.find((e) => e.id === id)?.name ?? id}
+            active={movement === id}
+            key={id}
+            onPress={() => setMovement(id)}
+          />
+        ))}
+      </Row>
+      {movement && (
+        <Card>
+          <T kind="h">Highest recorded load</T>
+          <T>
+            {Math.max(
+              0,
+              ...records
+                .filter((i) => i.exerciseId === movement)
+                .flatMap((i) => i.records.map((r) => r.kg)),
+            )}{' '}
+            kg in this period
+          </T>
+        </Card>
+      )}
+      {selected && (
+        <Button
+          title={'Clear date filter · ' + selected}
+          onPress={() => select(null)}
+        />
+      )}
+      {selectedRows.map((s) => (
+        <Card key={s.id}>
+          <T kind="label">{new Date(s.started).toLocaleDateString()}</T>
+          <T kind="h">{s.name}</T>
+          <T kind="dim">
+            {durationText(s.elapsedMs)} · {numberOfSets(s)} sets
+          </T>
+          {s.items
+            .filter((i) => !movement || i.exerciseId === movement)
+            .filter((i) => i.records.length)
+            .map((i, j) => {
+              const e = all.find((ex) => ex.id === i.exerciseId);
+              return (
+                <T key={j}>
+                  {e?.name} ·{' '}
+                  {i.records
+                    .map(
+                      (r) =>
+                        r.reps +
+                        ' ' +
+                        (e?.unit ?? 'reps') +
+                        (r.kg ? ' at ' + r.kg + ' kg' : ''),
+                    )
+                    .join(', ')}
+                </T>
+              );
+            })}
+          {!!s.note && <T kind="dim">{s.note}</T>}
+        </Card>
+      ))}
+      {!selectedRows.length && (
+        <T kind="dim">No completed sessions for this selection.</T>
+      )}
+    </Page>
+  );
+}
+function Trend({
+  minutes,
+  days,
+  onSelect,
+}: {
+  minutes: number[];
+  days: string[];
+  onSelect: (d: string) => void;
+}) {
+  const c = useColors(),
+    [width, setWidth] = useState(1),
+    max = Math.max(1, ...minutes),
+    height = 80,
+    pad = 5,
+    dx = Math.max(0, width - 2 * pad) / Math.max(1, minutes.length - 1);
+  const y = (n: number) => height - pad - ((height - 2 * pad) * n) / max;
+  return (
+    <View
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      style={{ height }}
+    >
+      {minutes.map((m, i) => {
+        const x = pad + i * dx,
+          top = y(m),
+          dy = i ? top - y(minutes[i - 1]) : 0,
+          len = Math.hypot(dx, dy);
+        return (
+          <React.Fragment key={days[i]}>
+            {i > 0 && (
+              <View
+                pointerEvents="none"
+                style={{
+                  position: 'absolute',
+                  left: x - dx / 2 - len / 2,
+                  top: top - dy / 2,
+                  width: len,
+                  height: 2,
+                  backgroundColor: c.accent,
+                  transform: [{ rotate: Math.atan2(dy, dx) + 'rad' }],
+                }}
+              />
+            )}
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                left: x - 3,
+                top: top - 3,
+                width: 6,
+                height: 6,
+                borderRadius: 3,
+                backgroundColor: c.accent,
+              }}
+            />
+          </React.Fragment>
+        );
+      })}
+      <View style={{ position: 'absolute', inset: 0, flexDirection: 'row' }}>
+        {minutes.map((m, i) => (
+          <Pressable
+            key={days[i]}
+            accessibilityRole="button"
+            accessibilityLabel={days[i] + ', ' + m + ' minutes'}
+            style={{ flex: 1 }}
+            onPress={() => onSelect(days[i])}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}

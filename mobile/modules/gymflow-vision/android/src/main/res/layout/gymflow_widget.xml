@@ -1,0 +1,7 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/gymflow_widget_surface"
+  android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical"
+  android:orientation="vertical" android:padding="16dp" android:background="@drawable/gymflow_widget_bg">
+  <TextView android:id="@+id/gymflow_widget_header" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/gymflow_widget_brand" android:textColor="#C9FC70" android:textSize="11sp" android:textStyle="bold"/>
+  <TextView android:id="@+id/gymflow_widget_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/gymflow_widget_open" android:textColor="#F3F8EC" android:textSize="21sp" android:textStyle="bold" android:ellipsize="end" android:maxLines="2"/>
+  <TextView android:id="@+id/gymflow_widget_detail" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/gymflow_widget_action" android:textColor="#C2CFB8" android:textSize="13sp"/>
+</LinearLayout>

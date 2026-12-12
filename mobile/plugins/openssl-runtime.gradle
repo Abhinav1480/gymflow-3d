@@ -1,0 +1,30 @@
+// Expo SDK 54 declares the SQLCipher OpenSSL AAR compileOnly.
+// Its matching shared libraries live in Prefab, outside Android's jni/ layout.
+configurations { gymflowOpenSSL }
+dependencies { gymflowOpenSSL 'io.github.ronickg:openssl:3.3.2-1@aar' }
+
+def opensslDirectory = layout.buildDirectory.dir('generated/gymflow-openssl')
+def stageCrypto = tasks.register('stageGymflowOpenSSL', Sync) {
+    from({ zipTree(configurations.gymflowOpenSSL.singleFile) }) {
+        include 'prefab/modules/crypto/libs/android.*/libcrypto.so'
+        eachFile { entry ->
+            def abi = entry.relativePath.segments[-2].substring('android.'.length())
+            entry.path = abi + '/libcrypto.so'
+        }
+        includeEmptyDirs = false
+    }
+    into opensslDirectory
+}
+android.sourceSets.main.jniLibs.srcDir(opensslDirectory)
+tasks.named('preBuild').configure { dependsOn(stageCrypto) }
+def licenseDirectory = layout.buildDirectory.dir('generated/gymflow-licenses')
+def stageLicense = tasks.register('stageGymflowOpenSSLLicense', Sync) {
+    from({ zipTree(configurations.gymflowOpenSSL.singleFile) }) {
+        include 'META-INF/LICENSE.txt'
+        eachFile { entry -> entry.path = 'licenses/openssl.txt' }
+        includeEmptyDirs = false
+    }
+    into licenseDirectory
+}
+android.sourceSets.main.assets.srcDir(licenseDirectory)
+tasks.named('preBuild').configure { dependsOn(stageLicense) }

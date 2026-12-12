@@ -1,0 +1,67 @@
+const { withProjectBuildGradle, withAppBuildGradle } = require('expo/config-plugins');
+
+function alignNativeToolchain(config) {
+  return withProjectBuildGradle(config, mod => {
+    const marker = '// Align native libraries (including SQLCipher) with the app';
+    if (!mod.modResults.contents.includes(marker)) {
+      mod.modResults.contents += `
+${marker}'s NDK.
+subprojects { child ->
+  child.plugins.withId("com.android.library") {
+    child.androidComponents.finalizeDsl { android ->
+      android.ndkVersion = rootProject.ext.ndkVersion
+      if (System.getProperty("os.name").startsWith("Windows") &&
+          child.name in ["expo-sqlite", "expo-modules-core"]) {
+        // Windows short names can make clang++ select the C linker driver.
+        android.defaultConfig.externalNativeBuild.cmake.arguments.add(
+          "-DCMAKE_CXX_STANDARD_LIBRARIES=-lc++_shared -latomic -lm"
+        )
+      }
+    }
+  }
+}
+`;
+    }
+    return mod;
+  });
+}
+
+function configureSigning(config) {
+  return withAppBuildGradle(config, mod => {
+    let gradle = mod.modResults.contents;
+    // The legacy RN renderer does not apply the architecture filter to AARs.
+    if (!gradle.includes('ndk.abiFilters.addAll(architectures')) {
+      gradle = gradle.replace(/defaultConfig\s*\{/, match => match + `
+        def architectures = findProperty("reactNativeArchitectures")
+        if (architectures) ndk.abiFilters.addAll(architectures.split(",").toList())
+`);
+      mod.modResults.contents = gradle;
+    }
+    if (!gradle.includes('plugins/openssl-runtime.gradle')) {
+      gradle += "\napply from: file('../../plugins/openssl-runtime.gradle')\n";
+      mod.modResults.contents = gradle;
+    }
+    if (gradle.includes('System.getenv("GYMFLOW_KEYSTORE")')) return mod;
+    const signingBlock = /signingConfigs\s*\{/;
+    const previewKey = `
+        if (System.getenv("GYMFLOW_KEYSTORE")) {
+            gymflow {
+                storeFile file(System.getenv("GYMFLOW_KEYSTORE"))
+                storePassword System.getenv("GYMFLOW_STORE_PASSWORD")
+                keyAlias System.getenv("GYMFLOW_KEY_ALIAS")
+                keyPassword System.getenv("GYMFLOW_KEY_PASSWORD")
+            }
+        }`;
+    const releaseKey = /(release\s*\{(?:(?!\n\s*}).)*?)signingConfig signingConfigs\.debug/s;
+    if (!signingBlock.test(gradle) || !releaseKey.test(gradle)) {
+      throw Error('The native Android template changed; review the signing configuration.');
+    }
+    gradle = gradle.replace(signingBlock, match => match + previewKey);
+    mod.modResults.contents = gradle.replace(releaseKey, '$1if (signingConfigs.findByName("gymflow")) signingConfig signingConfigs.gymflow');
+    return mod;
+  });
+}
+
+module.exports = config => configureSigning(alignNativeToolchain(config));
+
+

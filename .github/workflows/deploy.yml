@@ -1,0 +1,47 @@
+name: Preview and production updates
+on:
+  push:
+    branches: [main, preview]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+  deploy:
+    needs: checks
+    if: github.ref_name == 'preview' || github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-${{ github.ref_name }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+      GYMFLOW_RELEASE_REPO: ${{ github.repository }}
+      GYMFLOW_REQUIRE_OTA: '1'
+      GYMFLOW_UPDATE_CHANNEL: ${{ github.ref_name == 'main' && 'production' || 'preview' }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - name: Verify deployment approval and signed runtime
+        id: gate
+        run: |
+          npm ci --prefix mobile
+          node tools/ci/ota-gate.mjs
+      - name: Publish compatible Android update
+        if: steps.gate.outputs.publish == 'yes'
+        working-directory: mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+        run: |
+          test -n "$EXPO_TOKEN" || { echo 'Configure the repository EXPO_TOKEN secret.'; exit 1; }
+          npx --yes eas-cli@18.6.0 update --platform android --channel "$GYMFLOW_UPDATE_CHANNEL" --environment "$GYMFLOW_UPDATE_CHANNEL" --message "$GITHUB_SHA" --non-interactive

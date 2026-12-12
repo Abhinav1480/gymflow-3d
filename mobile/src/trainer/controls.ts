@@ -1,0 +1,64 @@
+export const controls=String.raw`
+const message=(type,value)=>window.ReactNativeWebView&&window.ReactNativeWebView.postMessage(JSON.stringify({type,value}));
+let baseDistance=4.05,yaw=.54,pitch=.09,zoom=1,target=[0,.88,0],playing=!cfg.explorer,loop=true,speed=1,phase=0,previous=0,lastTick=0,frame=0,dead=false,dirty=true,panMode=false,focusedGroup=null;
+function reset(){
+ focusedGroup=null;
+ const suggested=extraPose(id,0,0)?.camera;
+ yaw=suggested?.yaw??(id.includes('press')?.9:.48);pitch=suggested?.pitch??.10;zoom=1;
+ baseDistance=suggested?.distance??(id==='dead-hang'?4.68:3.85);
+ target=suggested?.target?.slice()??[0,id==='glute-bridge'?.30:id.includes('press')?.60:id==='dead-hang'?1.01:.87,0];
+ dirty=true;
+}
+reset();
+const landmarks={
+ 'Upper chest':[2,[.08,.392,.095]],'Front deltoids':[13,[.211,.414,.045]],'Side deltoids':[13,[.239,.420,.005]],'Rear deltoids':[13,[.208,.418,-.048]],
+ 'Trapezius':[2,[.053,.417,-.075]],'Latissimus dorsi':[2,[.125,.286,-.065]],'Abdominals':[1,[.030,.205,.097]],'Obliques':[1,[.109,.183,.068]],
+ 'Chest':[2,[.068,.35,.11]],'Upper back':[2,[.065,.36,-.09]],'Lower back':[1,[.045,.160,-.10]],
+ 'Core':[1,[.018,.184,.095]],'Glutes':[0,[.073,-.032,-.11]],'Shoulders':[13,[.198,.421,.03]],
+ 'Biceps':[13,[.258,.29,.05]],'Triceps':[13,[.258,.29,-.035]],'Forearms':[14,[.392,.05,.04]],
+ 'Quadriceps':[16,[.105,-.23,.07]],'Hamstrings':[16,[.115,-.20,-.06]],'Calves':[17,[.11,-.56,-.05]]
+};
+function draw(pick=false){const ratio=Math.min(window.devicePixelRatio||1,quality),w=Math.max(1,Math.round(canvas.clientWidth*ratio)),h=Math.max(1,Math.round(canvas.clientHeight*ratio));
+if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+gl.viewport(0,0,w,h);const aspect=w/h,f=1/Math.tan(.51/2),projection=[f/aspect,0,0,0,0,f,0,0,0,0,-1.01,-1,0,0,-.1005,0];
+const distance=baseDistance*Math.max(1, .68/aspect)/zoom;
+const back=[sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch)],right=unit(cross([0,1,0],back)),up=cross(back,right),center=focusedGroup&&skinMatrices.length?pt(skinMatrices[landmarks[focusedGroup][0]],landmarks[focusedGroup][1]):target,eye=add(center,mul(back,distance));
+const view=[right[0],up[0],back[0],0,right[1],up[1],back[1],0,right[2],up[2],back[2],0,-dot(right,eye),-dot(up,eye),-dot(back,eye),1];
+const camera=mm(projection,view);gl.useProgram(prog);gl.uniformMatrix4fv(uVP,false,camera);if(rigPose)gl.uniform3fv(uShadows,new Float32Array([...rigPose.limbs[0].ankle,...rigPose.limbs[1].ankle,...rigPose.root.slice(12,15)]));gl.uniform1i(uPicking,pick?1:0);gl.clearColor(...(pick?[0,0,0]:[.055,.073,.079]),1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
+let last=null;for(const [g,m,c,group] of items){if(g!==last){gl.bindBuffer(gl.ARRAY_BUFFER,g.buf);gl.vertexAttribPointer(pos,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(norm,3,gl.FLOAT,false,24,12);last=g}
+gl.uniform1i(uFloor,c===floor?1:0);gl.uniformMatrix4fv(uModel,false,m);gl.uniform3fv(uColor,pick?[(groups.indexOf(group)+1)/255,0,0]:c);gl.drawArrays(gl.TRIANGLES,0,g.count)}drawSkin(camera,eye,pick)}
+let quality=1.5,slow=0;
+function wake(){dirty=true;if(!dead&&!frame&&!document.hidden)frame=requestAnimationFrame(tick)}
+function tick(now){frame=0;if(dead)return;if(previous&&playing){let delta=Math.min(90,now-previous);phase+=delta*speed/4400;if(phase>=1){if(loop)phase%=1;else{phase=1;playing=false;message('playing',false)}}dirty=true}if(previous&&playing&&now-previous>42){if(++slow>30)quality=1}else slow=0;previous=now;
+if(dirty){build((1-cos(phase*2*pi))/2,phase);draw();dirty=false;if(now-lastTick>170){message('phase',phase);lastTick=now}}if(playing&&!document.hidden)frame=requestAnimationFrame(tick)}
+window.command=function(action,value){
+if(action==='scene'){id=value.id;primary=value.primary;secondary=value.secondary;primaryRegions=value.primaryRegions;secondaryRegions=value.secondaryRegions;selected='';phase=0;playing=!value.explorer;anatomy=value.explorer;previous=0;reset()}
+if(action==='focus'&&landmarks[value]&&rigPose){focusedGroup=value;zoom=2.35;
+ const rear=['Upper back','Lower back','Glutes','Hamstrings','Triceps','Calves','Rear deltoids','Trapezius','Latissimus dorsi'].includes(value);
+ const direction=unit(rotateVector(rigPose.root,[.35,.18,rear?-1:1]));
+ yaw=Math.atan2(direction[0],direction[2]);pitch=clamp(Math.asin(direction[1]),-1.22,1.22);}
+if(action==='zoom')zoom=clamp(zoom*value,.6,3.4);
+if(action==='panMode')panMode=!!value;
+if(action==='play') {if(phase>=1)phase=0;playing=value}
+if(action==='replay'){phase=0;playing=true}if(action==='loop')loop=value;if(action==='speed')speed=value;
+if(action==='seek'){phase=value;playing=false}if(action==='overlay')anatomy=value;
+if(action==='camera'){reset();if(value!=='reset')yaw=value==='rear'?pi:value==='side'?pi/2:0}
+if(action==='select'){selected=value;anatomy=true}wake()};
+let pointers=new Map(),gesture=null,start=null,moved=false;
+function touchData(){let p=Array.from(pointers.values());return p.length<2?{x:p[0][0],y:p[0][1],distance:0}:{x:(p[0][0]+p[1][0])/2,y:(p[0][1]+p[1][1])/2,distance:Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1])}}
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);gesture=touchData();if(pointers.size===1){start=gesture;moved=false}else moved=true};
+canvas.onpointermove=e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,[e.clientX,e.clientY]);let g=touchData(),dx=g.x-gesture.x,dy=g.y-gesture.y;if(Math.hypot(g.x-start.x,g.y-start.y)>5)moved=true;
+if(focusedGroup&&(panMode||pointers.size>1)){target=pt(skinMatrices[landmarks[focusedGroup][0]],landmarks[focusedGroup][1]);focusedGroup=null}
+if(pointers.size===1&&!panMode){yaw-=dx*.009;pitch=clamp(pitch+dy*.007,-1,1.25)}else{if(gesture.distance>1)zoom=clamp(zoom*g.distance/gesture.distance,.6,3.4);target[0]-=dx*.003*cos(yaw)/zoom;target[2]+=dx*.003*sin(yaw)/zoom;target[1]+=dy*.003/zoom}gesture=g;wake()};
+function pick(e){draw(true);let rect=canvas.getBoundingClientRect(),pixel=new Uint8Array(4);gl.readPixels(clamp(Math.floor((e.clientX-rect.left)*canvas.width/rect.width),0,canvas.width-1),clamp(Math.floor((rect.bottom-e.clientY)*canvas.height/rect.height),0,canvas.height-1),1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);let group=groups[pixel[0]-1];if(group){selected=group;anatomy=true;message('muscle',group)}wake()}
+canvas.onpointerup=e=>{if(pointers.size===1&&!moved)pick(e);pointers.delete(e.pointerId);if(pointers.size)gesture=touchData()};
+canvas.onpointercancel=e=>{pointers.delete(e.pointerId);moved=true;if(pointers.size)gesture=touchData()};
+canvas.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.6,3.4);wake()};
+canvas.onwebglcontextlost=e=>{e.preventDefault();dead=true;cancelAnimationFrame(frame);message('error','Graphics interrupted. Reload the viewer to continue.')};
+document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(frame);frame=0}else if(!dead){previous=0;wake()}});
+window.onresize=wake;
+window.addEventListener('pagehide',e=>{if(e.persisted)return;dead=true;cancelAnimationFrame(frame);
+ for(const buf of [...attributes.map(a=>a.buffer),athleteIndices,pickIndices,ball.buf,cube.buf,tube.buf])gl.deleteBuffer(buf);
+ gl.deleteProgram(skinProgram);gl.deleteProgram(prog);
+});wake();message('ready',true);
+`;
