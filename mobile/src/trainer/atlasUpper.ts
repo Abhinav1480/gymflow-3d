@@ -32,7 +32,9 @@ function atlasUpper(p,l,s,{is,loc,step,lift,pulse,active}){
     const hand=[s*(is('close-grip')?.146:.244),(is('incline')?.35:0)+.053,(is('incline')?.33:.467)+(is('staggered')?s*.108:0)];
     if(forearm){
       const ball=is('ball'),elbow=[s*.157,ball?.38:.047,.435];
-      armTo(l,add(elbow,[0,0,.260]),[s*.08,-1,-.28]);
+      const drop=clamp(l.shoulder[1]-elbow[1],.01,humerus-.004);
+      l.elbow=add(l.shoulder,[s*.022,-drop,Math.sqrt(humerus*humerus-drop*drop-.022*.022)]);
+      l.hand=add(l.elbow,[0,.012,Math.sqrt(.268*.268-.012*.012)]);
       if(ball)p.prop='plankBall';
     }else if(k==='plank-shoulder-tap'||k==='plank-reach'){
       const dest=k==='plank-reach'?add(l.shoulder,[s*.065,.025,.514]):loc(-s*.14,.42,.071);
@@ -186,10 +188,11 @@ function atlasUpper(p,l,s,{is,loc,step,lift,pulse,active}){
   }
   if(kind==='rotation'){
     const side=is('side-lying'),right=side?s<0:s>0;
-    if(!right){if(side)armTo(l,add(l.shoulder,[0,.055,-.25]),[-.22,-1,-.10]);return;}
+    if(!right){if(side)armFK(l,[.04,.015,-1],[.83,.18,-.46]);return;}
     if(side)armFK(l,[.055,-.08,1],[cos(1.28*t),sin(1.28*t),-.03]);
     else armFK(l,[s*.08,-1,.07],[s*sin(1.38*t-.32),-.04,cos(1.38*t-.32)]);
     grip(side?'dumbbells':'bands',side?[0,0,1]:[0,1,0]);p.anchor=[-.62,.96,.30];return;
   }
 }
 `;
+

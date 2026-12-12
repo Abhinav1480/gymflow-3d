@@ -1,3 +1,4 @@
+import {compatibleRuntime} from './verified-runtime.mjs';
 import {execFileSync} from 'node:child_process';
 import {appendFileSync, mkdtempSync, readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -28,7 +29,7 @@ if(latest){
   gh('release','download',latest.tag_name,'--repo',repo,'--pattern','gymflow-release.json','--dir',dir);
   baseline=JSON.parse(readFileSync(join(dir,'gymflow-release.json')));
 }
-if(!baseline || baseline.projectId!==env.EAS_PROJECT_ID || baseline.runtimeVersion!==runtime || baseline.channel!==channel || baseline.certificateSha256?.toLowerCase().replaceAll(':','')!=='61f265af6eefbafc524936acb53a4c5791ee717c0bd949b4d76d576b5a7b4a32'){
+if(!compatibleRuntime(baseline,{projectId:env.EAS_PROJECT_ID,runtimeVersion:runtime,channel})){
   const title='Native Android build required for '+channel+' '+runtime;
   const open=JSON.parse(gh('issue','list','--repo',repo,'--search',title+' in:title','--json','title'));
   if(!open.some(i=>i.title===title))gh('issue','create','--repo',repo,'--title',title,'--body','Run the Signed Android release workflow for this channel using the original signing certificate. Commit '+env.GITHUB_SHA);
@@ -36,4 +37,5 @@ if(!baseline || baseline.projectId!==env.EAS_PROJECT_ID || baseline.runtimeVersi
 }
 appendFileSync(env.GITHUB_OUTPUT,'publish=yes\n');
 summary('Matched signed '+latest.tag_name+' for '+channel+' with runtime '+runtime);
+
 

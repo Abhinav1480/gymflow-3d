@@ -35,7 +35,8 @@ window.command=function(action,value){
 if(action==='scene'){id=value.id;primary=value.primary;secondary=value.secondary;primaryRegions=value.primaryRegions;secondaryRegions=value.secondaryRegions;selected='';phase=0;playing=!value.explorer;anatomy=value.explorer;previous=0;reset()}
 if(action==='focus'&&landmarks[value]&&rigPose){focusedGroup=value;zoom=2.35;
  const rear=['Upper back','Lower back','Glutes','Hamstrings','Triceps','Calves','Rear deltoids','Trapezius','Latissimus dorsi'].includes(value);
- const direction=unit(rotateVector(rigPose.root,[.35,.18,rear?-1:1]));
+ const oblique=value==='Side deltoids'||value==='Obliques',lateral=oblique?1.6:value==='Latissimus dorsi'?.82:.35;
+ const direction=unit(rotateVector(rigPose.root,[lateral,.18,rear?-1:1]));
  yaw=Math.atan2(direction[0],direction[2]);pitch=clamp(Math.asin(direction[1]),-1.22,1.22);}
 if(action==='zoom')zoom=clamp(zoom*value,.6,3.4);
 if(action==='panMode')panMode=!!value;

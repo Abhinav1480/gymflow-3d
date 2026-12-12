@@ -36,11 +36,11 @@ function atlasPosture(kind,k,t,cycle){
     const elevated=is('thrust'), grounded=is('heel-dig'), ball=is('ball');
     const progress=is('walkout')||is('marching')||is('sliding')||is('ball-leg')?.72+.06*t:grounded?.20+.06*t:t;
     const shoulderY=elevated?.49:ball?.19:.126;
-    const delta=(elevated?.125:-.02)+(elevated?.23:.205)*progress;
+    const delta=(elevated?-.255:-.02)+(elevated?.255:.205)*progress;
     angle=-pi/2-Math.asin(clamp(delta/.424,-.91,.91));
-    o=[0,shoulderY+delta,.14];
+    o=[0,shoulderY+delta,elevated?-.283+.424*Math.cos(Math.asin(delta/.424)):.14];
   }else if(kind==='hipIsolation'&&is('lying')||is('clamshell')||k==='side-lying-external-rotation'||k==='open-book-rotation'||k==='side-lying-quad-stretch'){
-    mode='side';o=[0,.166,.125];angle=-pi/2;roll=pi/2;
+    mode='side';o=[0,.237,.125];angle=-pi/2;roll=pi/2;
   }else if((kind==='supineCore'&&!is('cable')&&!is('seated'))||is('supine-')&&kind==='stretchLeg'){
     mode='supine';o=[0,k==='stability-ball-crunch'?.555:.144,.12];angle=-pi/2;
     if(is('crunch')||is('curl-up'))angle+=.18*t;
@@ -49,7 +49,7 @@ function atlasPosture(kind,k,t,cycle){
   }else if(kind==='squatVariant'){
     mode='squat';
     const rise=k==='wall-sit'?.78+breathe: (is('thruster')||is('squat-to-'))?clamp((1.0-t)*1.35,0,1):k==='sit-to-stand'?1-t:t;
-    o=[0,.899-.345*rise,-.198*rise];angle=k==='wall-sit'||is('hack')?-.19:.25*rise;
+    o=[0,.899-.345*rise,is('hack')?-.14+.11*rise:-.198*rise];angle=is('hack')?-.39:k==='wall-sit'?-.19:.25*rise;
   }else if(kind==='split'){
     mode='split';const drop=k==='reverse-lunge-to-knee-lift'?clamp(1.52-2.3*t,0,1):t;
     o=[k==='lateral-lunge'?.275*drop:0,.892-.263*drop,k==='forward-lunge'||k==='walking-lunge'?.165*drop:-.073*drop];angle=.09+.095*drop;
@@ -67,6 +67,8 @@ function atlasPosture(kind,k,t,cycle){
   }else if(kind==='cardioMachine'){
     mode='cardio';angle=k==='recumbent-cycling'?-.48:k==='stationary-cycling'?.30:k==='rowing-ergometer'?.25-.48*t:.05;
     o=[0,k==='recumbent-cycling'?.48:k==='rowing-ergometer'?.43:k==='elliptical-trainer'?.99:.83,k==='rowing-ergometer'?.10-.39*t:0];
+  }else if(k==='seated-butterfly-stretch'){
+    mode='floorSit';o=[0,.146,0];angle=.09+.14*t;
   }else if(is('seated')||is('preacher')||is('lat-pulldown')||is('machine-pullover')||is('machine-shoulder')||is('machine-lateral')||k==='reverse-pec-deck'||kind==='wrist'&&!(is('plate')||is('gripper')||is('finger')||is('towel'))||k==='single-leg-leg-extension'||is('sitting')||k==='band-plantar-flexion'){
     mode='seated';o=[0,.547,0];angle=is('preacher')?.22:is('pulldown')?-.13:k==='seated-knee-tuck'?-.28:0;
   }else if(kind==='legMachine'&&is('leg-press')){
@@ -76,6 +78,7 @@ function atlasPosture(kind,k,t,cycle){
     const jack=k==='jumping-jack'?.108*sin(pi*t):0;
     o=[kind==='stride'?.077*sin(cycle*2*pi):0,.869+bob+jack,k==='backward-sled-drag'?-.08:0];
     angle=k==='sled-push'?.56:k==='backward-sled-drag'?-.30:.035;
+    if(k==='incline-treadmill-walk')o[1]+=.15;
   }else if(kind==='calfVariant'){
     const a=is('hold')?.49+.035*t:.56*t,level=is('step')?.12:0;
     o=[0,.885+(ankleHeight(a)-.080)+level-(is('bent-knee')?.095:0),0];
@@ -83,10 +86,15 @@ function atlasPosture(kind,k,t,cycle){
     if(is('hamstring-stretch'))angle=.23+.24*t;
     if(is('soleus')||is('ankle-rock')){angle=.16+.08*t;o=[0,.85-.025*t,.05+.05*t];}
   }
+  if(kind==='plank'&&!is('hip-lift'))o=add(o,[0,breathe,0]);
+  if(k==='seated-figure-four-stretch')angle=.08+.18*t;
   const root=mm(offsetRoot(o,angle),aroundY(roll));
   const viewY=mode==='quad'||mode==='prone'||mode==='side'||mode==='supine'?.38:mode==='bridge'?.45:mode==='suspend'?1.04:mode==='kneel'||mode==='halfKneel'?.70:.86;
+  const focusHands=kind==='wrist'||kind==='rotation';
+  const cameraY=focusHands?(mode==='seated'?.84:mode==='side'?.33:1.09):viewY;
+  const sideCamera=kind==='split'||kind==='steps'||kind==='verticalPull'||kind==='elbowExt'||kind==='calfVariant'||k==='wall-slide'||k==='hack-squat-machine'||k==='standing-soleus-stretch'||k==='knee-to-wall-ankle-rock';
   return {root,kind,variant:k,mode,origin:o,tilt:angle,t,cycle,limbs:[],props:[],hands:[false,false],
-    camera:{target:[0,viewY,0],yaw:['prone','side','quad','inverted','bridge','supine','cardio','sled'].includes(mode)?1.02:.61,pitch:mode==='side'||mode==='prone'||mode==='supine'?.29:.12,distance:mode==='suspend'?4.86:4.20}};
+    camera:{target:[focusHands?.08:0,cameraY,focusHands?.08:0],yaw:sideCamera?1.15:['prone','side','quad','inverted','bridge','supine','cardio','sled'].includes(mode)?1.02:.61,pitch:mode==='side'||mode==='prone'||mode==='supine'?.29:.12,distance:focusHands?2.85:mode==='suspend'?4.86:4.20}};
 }
 function atlasBaseLimbs(p,l,s){
   const {mode,root,variant:k}=p,loc=(x,y,z)=>pt(root,[x,y,z]);
@@ -115,6 +123,9 @@ function atlasBaseLimbs(p,l,s){
   }
 }
 function atlasPose(k,kind,t,cycle){
+  if(k==='paused-push-up'){const movement=cycle<.36?cycle/.36:cycle<.64?1:(1-cycle)/.36;t=smooth01(movement);}
+  if(k==='eccentric-sliding-leg-curl'){const movement=cycle<.24?cycle/.24:(1-cycle)/.76;t=smooth01(movement);}
+  if(k==='brisk-walk'||k==='easy-jog-in-place'){cycle=(cycle*2)%1;t=(1-cos(cycle*2*pi))/2;}
   const p=atlasPosture(kind,k,t,cycle);
   const root=p.root,is=word=>k.includes(word),loc=(x,y,z)=>pt(root,[x,y,z]);
   for(const s of [-1,1]){

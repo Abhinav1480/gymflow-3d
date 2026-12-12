@@ -13,8 +13,9 @@ function cableFrame(anchor,hand,band){
     box([anchor[0],Math.max(.14,anchor[1]/2),anchor[2]],[.026,Math.max(.14,anchor[1]/2),.033],steel);
     rod(anchor,hand,.008,lime);
   }else{
-    weightTower(anchor[0],anchor[2]+.137,Math.max(1.39,anchor[1]+.056),.15);
-    rod([anchor[0],anchor[1],anchor[2]+.135],anchor,.022,steel);pulley(anchor,hand);
+    const mastX=anchor[0]+(anchor[0]<0?-.18:.18);
+    weightTower(mastX,anchor[2]+.137,Math.max(1.39,anchor[1]+.056),.15);
+    rod([mastX,anchor[1],anchor[2]+.135],anchor,.022,steel);pulley(anchor,hand);
   }
 }
 function slantedPad(a,b,width,thickness){
@@ -144,7 +145,7 @@ function atlasEquipment(p){
   if(prop==='bellRiser')seatAt(0,.14,.322,.171,.136);
   if(prop==='wedges')for(const s of [-1,1])padAt([s*.17,.026,-.035],[.085,.026,.089],.22);
   if(prop==='hack'){
-    const a=[0,.35,-.30],b=[0,1.44,.045];
+    const a=pt(p.root,[0,-.16,-.139]),b=pt(p.root,[0,.53,-.139]);
     slantedPad(a,b,.19,.046);
     for(const s of [-1,1]){
       rod([s*.30,.07,-.48],[s*.30,1.66,.06],.027,steel);
@@ -241,7 +242,8 @@ function atlasEquipment(p){
     box([0,1.72,.065],[.57,.029,.043],steel);
   }
   if(prop==='treadmill'){
-    padAt([0,-.014,.02],[.31,.045,.77],-.055);
+    padAt([0,.107,.02],[.31,.043,.77],-.065);
+    for(const s of [-1,1])padAt([s*.323,.117,.02],[.018,.043,.77],-.065);
     for(const s of [-1,1])rod([s*.303,.04,.583],[s*.303,1.03,.45],.023,steel);
     padAt([0,1.035,.451],[.295,.058,.075],.24);
   }
@@ -251,7 +253,9 @@ function atlasEquipment(p){
       box([s*.215,.041,z],[.03,.04,.207],steel);rod([s*.215,.082,z],[s*.215,1.16,.64],.025,steel);
       if(prop==='dragSled')rod(hands[(s+1)/2],[s*.186,.12,z-.15],.011,rubber);
     }
-    paddedCylinder([0,.117,z],[0,1,0],.12,.143);
+    box([0,.082,z],[.249,.032,.195],steel);
+    for(let i=0;i<3;i++)paddedCylinder([0,.134+.048*i,z],[0,1,0],.042,.147);
+    rod([0,.13,z],[0,.324,z],.015,steel);
   }
   if(['bike','recBike','elliptical','erg'].includes(prop))cardioStation(p);
 }

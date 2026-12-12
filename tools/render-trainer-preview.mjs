@@ -58,3 +58,33 @@ assert(existsSync(screenshot),'Rendering failed: '+JSON.stringify({status:run.st
 mkdirSync(dirname(out),{recursive:true});
 const convert=spawnSync('python',['-c','from PIL import Image;import sys;im=Image.open(sys.argv[1]);assert im.getpixel((19,120))[:3] != (255,255,255);im.crop((0,0,int(sys.argv[3]),int(sys.argv[4]))).convert("RGB").save(sys.argv[2],quality=94)',screenshot,out,atlas?'1718':'1746',atlas?'1064':'1728'],{encoding:'utf8'});
 assert.equal(convert.status,0,convert.stderr);console.log(out);
+if(!atlas&&!process.argv[2]){
+  const previous=fileURLToPath(new URL('../docs/trainer-before.jpg',import.meta.url));
+  const comparison=fileURLToPath(new URL('../docs/trainer-before-after.jpg',import.meta.url));
+  if(existsSync(previous)){
+    const compare=String.raw`
+import sys
+from PIL import Image,ImageDraw,ImageFont
+sheet=Image.new("RGB",(1310,705),"#101617")
+draw=ImageDraw.Draw(sheet)
+def font(size):
+    for name in ("segoeuib.ttf","DejaVuSans-Bold.ttf"):
+        try:return ImageFont.truetype(name,size)
+        except OSError:pass
+    return ImageFont.load_default()
+draw.text((18,10),"GYMFLOW 3D  /  TRAINER RENDER COMPARISON",fill="#c3e792",font=font(22))
+for row,label in enumerate(("Previous articulated model","Connected skinned model")):
+    im=Image.open(sys.argv[row+1])
+    top=62+row*320
+    draw.text((18,top-9),label,fill="#ecf0ea",font=font(17))
+    for column,k in enumerate((0,4,11,15)):
+        x=18+(k%4)*430
+        y=120+(k//4)*400
+        tile=im.crop((x,y,x+420,y+390)).resize((316,293),Image.Resampling.LANCZOS)
+        sheet.paste(tile,(18+column*324,top+16))
+sheet.save(sys.argv[3],quality=92)
+`;
+    const result=spawnSync('python',['-c',compare,previous,out,comparison],{encoding:'utf8'});
+    assert.equal(result.status,0,result.stderr);console.log(comparison);
+  }
+}

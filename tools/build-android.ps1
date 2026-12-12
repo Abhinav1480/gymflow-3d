@@ -19,10 +19,16 @@ $variables = 'NODE_ENV','GYMFLOW_KEYSTORE','GYMFLOW_KEY_ALIAS','GYMFLOW_KEY_PASS
 foreach ($name in $variables) { $previousEnvironment[$name] = [Environment]::GetEnvironmentVariable($name,'Process') }
 
 if ($OutputName -notmatch '^[a-zA-Z0-9_.-]+$') { throw 'Use a simple artifact filename.' }
+if ($env:APP_VARIANT -eq 'development') { throw 'Unset APP_VARIANT before building the release application.' }
 & {
     Push-Location (Join-Path $project 'mobile')
     try {
-        & .\node_modules\.bin\expo.cmd prebuild --platform android --no-install
+        $appGradle = Join-Path $android 'app/build.gradle'
+        $prebuildOptions = @('--platform','android','--no-install')
+        if ((Test-Path $appGradle) -and (Select-String -LiteralPath $appGradle -Pattern 'applicationId\s+["'']app\.gymflow\.training\.dev["'']' -Quiet)) {
+            $prebuildOptions += '--clean'
+        }
+        & .\node_modules\.bin\expo.cmd prebuild @prebuildOptions
         if ($LASTEXITCODE) { throw 'Android project generation failed.' }
     } finally { Pop-Location }
 }

@@ -12,7 +12,8 @@ function atlasLower(p,l,s,{is,loc,step,lift,pulse,active}){
       armTo(l,mix(start,top,q),[s*.30,is('front-squat')?.3:-1,.65]);
       hold(is('barbell')?'barbell':is('goblet')?'goblet':is('ball')?'medicineBall':is('landmine')?'landmine':'dumbbells');
     }else if(is('smith')||k==='box-squat'){
-      armTo(l,loc(s*.317,.453,-.093),[s*.16,-1,-.13]);if(is('smith')){hold('barbell');p.smith=true;}
+      if(is('smith')){armTo(l,loc(s*.317,.453,-.093),[s*.16,-1,-.13]);hold('barbell');p.smith=true;}
+      else armTo(l,loc(s*.115,.239,.248),[s*.30,-.80,-.12]);
     }else if(k==='squat-to-reach'){
       const q=clamp((t-.47)/.53,0,1);
       armTo(l,mix(loc(s*.164,.199,.276),loc(s*.203,.953,.079),q),[s*.29,-1,-.05]);
@@ -24,8 +25,8 @@ function atlasLower(p,l,s,{is,loc,step,lift,pulse,active}){
     if(elevated)p.prop='wedges';return;
   }
   if(kind==='split'){
-    const back=s<0,elev=is('rear-foot'),fore=is('forward')||is('walking'),fixed=is('split'),drive=k==='reverse-lunge-to-knee-lift';
-    const q=drive?clamp(1.52-2.30*t,0,1):t;
+    const back=k==='walking-lunge'?(cycle<.5?s<0:s>0):s<0,elev=is('rear-foot'),fore=is('forward')||is('walking'),fixed=is('split'),drive=k==='reverse-lunge-to-knee-lift';
+    const q=drive?clamp(1.52-2.30*t,0,1):k==='walking-lunge'?sin(cycle*2*pi)**2:t;
     const z=fixed?(back?-.38:.23):fore?(back?-.18:.03+.40*q):(back?-.04-.50*q:.10);
     const lat=k==='lateral-lunge';
     const angle=back&&!lat?.47*q:0;
@@ -72,7 +73,8 @@ function atlasLower(p,l,s,{is,loc,step,lift,pulse,active}){
     const one=is('single-leg')||is('kickstand'),wide=is('sumo'),supported=is('supported');
     if(one&&s<0&&!is('kickstand')){
       legFK(l,[-.048,-cos(1.16*t),-sin(1.16*t)],[0,-cos(1.26*t),-sin(1.26*t)],.29*t);
-    }else legTo(l,[s*(wide?.282:.151),.08+(one&&s<0?.033:0),one&&s<0?-.19:0],[s*.14,0,1],one&&s<0?.18:0);
+    }else if(is('back-extension'))legTo(l,[s*.122,.193,-.473],[s*.13,-.20,1],.29);
+    else legTo(l,[s*(wide?.282:.151),.08+(one&&s<0?.033:0),one&&s<0?-.19:0],[s*.14,0,1],one&&s<0?.18:0);
     if(is('good-morning')||is('back-extension')){
       armTo(l,loc(-s*.063,.325,.142),[s*.33,-.61,.03]);
       if(is('band'))p.prop='goodMorningBand';if(is('back-extension'))p.prop='backExtension';
@@ -136,7 +138,7 @@ function atlasLower(p,l,s,{is,loc,step,lift,pulse,active}){
       legFK(l,[s*.09,-.14,1],[0,-.35,1],-.77+.72*t);
       armTo(l,loc(s*.121,.126,.259),[s*.13,-1,.02]);p.prop='footBand';return;
     }
-    if(one&&!active)legFK(l,[s*.13,-.93,.35],[0,-.88,-.47],.22);
+    if(one&&!active){if(seated)legTo(l,[s*.174,.116,.245],[s*.15,.03,1]);else legFK(l,[s*.13,-.93,.35],[0,-.88,-.47],.22);}
     else legTo(l,[s*.128,ankleHeight(a)+raised,seated?.34:0],[s*.13,0,1],a);
     if(is('dumbbell')){
       if(seated){armTo(l,add(l.knee,[0,.098,-.037]),[s*.19,-1,-.13]);hold('dumbbells');}
@@ -157,6 +159,7 @@ function atlasLower(p,l,s,{is,loc,step,lift,pulse,active}){
       ankle=[s*(.122+.27*spread),.080+(k==='jumping-jack'?.10*sin(pi*t):.051*lift),0];
     }
     if(is('heel-dig'))ankle=[s*.12,.08+.025*lift,.25*Math.max(0,step)];
+    if(is('treadmill'))ankle[1]+=.15+.065*ankle[2];
     legTo(l,ankle,[s*.11,0,1],angle);
     if(k==='front-rack-carry'){
       armTo(l,loc(s*.202,.419,.098),[s*.23,-.35,1]);hold('kettlebells');

@@ -27,7 +27,9 @@ function atlasTrunk(p,l,s,{is,loc,step,lift,pulse,active}){
     const knee=[s*.015,.093+(lower?0:.10),.39];
     if(bent)legTo(l,add(knee,[0,.024,.398]),[0,-1,.2],1.48);
     else legTo(l,[0,.083+(lower?0:.096),.83],[0,.07,1],-1.30);
-    if(lower){const elbow=[-.012,.054,-.398];armTo(l,add(elbow,[.256,.02,0]),[-.13,-1,-.04]);}
+    if(lower){const drop=clamp(l.shoulder[1]-.051,.02,humerus-.001);
+      l.elbow=add(l.shoulder,[-Math.sqrt(humerus*humerus-drop*drop),-drop,0]);
+      l.hand=add(l.elbow,[forearm,0,0]);}
     else armTo(l,add(l.hip,[0,.037,.075]),[.46,.62,.18]);
     p.prop='mat';return;
   }

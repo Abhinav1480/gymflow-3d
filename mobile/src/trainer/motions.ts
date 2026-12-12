@@ -67,7 +67,8 @@ function extraPose(id,t,cycle=Math.acos(clamp(1-2*t,-1,1))/(2*pi)){
   const root=offsetRoot(origin,tilt),floorPose=kind==='pushup'&&v!=='wall'||kind==='floorCore'||v==='catCow';
   const p={root,limbs:[],kind,variant:v,origin,tilt,t,cycle,
     camera:{target:[0,floorPose?.37:kind==='kneeMachine'?.67:kind==='pullup'?1.02:.87,0],yaw:floorPose?1.06:kind==='benchPress'?.96:.64,pitch:floorPose?.28:.12,distance:kind==='pullup'?4.95:4.25}};
-  if(kind==='gait')p.camera.yaw=1.05;
+  if(kind==='gait'||kind==='lunge'||kind==='step'||v==='wall'||v==='calfStretch')p.camera.yaw=1.23;
+  if(kind==='pullup'||kind==='pulldown'){p.camera.target[1]=1.02;p.camera.distance=4.71;}
   if(kind==='row'||kind==='sweep'||kind==='facePull'||kind==='pulldown')p.camera.yaw=1.03;
   if(v==='catCow'){p.spineBend=.31*(2*t-1);p.head=aboutX(root,[0,.425,0],p.spineBend*.8);}
   for(const s of [-1,1]){

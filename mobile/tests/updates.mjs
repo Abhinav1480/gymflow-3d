@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseRelease,
+  parsePrivateRelease,
   releaseLinks,
   repositoryUrl,
   restartBlock,
@@ -49,6 +50,19 @@ test('restart only proceeds after workout and backup are idle', () => {
   assert.equal(restartBlock(false, false), undefined);
   assert.match(restartBlock(true, false), /workout/);
   assert.match(restartBlock(false, true), /backup/);
+});
+test('private download locations belong to the configured repository and GitHub asset host', () => {
+  const repo = 'sample-org/sample-app';
+  const apkUrl = 'https://release-assets.githubusercontent.com/github-production-release-asset/id?sig=test';
+  const response = { repo, apkUrl, release: mockRelease };
+  assert.deepEqual(parsePrivateRelease(response, repo), { apkUrl, release: mockRelease });
+  for (const overrides of [
+    { repo: 'another/app' },
+    { apkUrl: 'http://release-assets.githubusercontent.com/id' },
+    { apkUrl: 'https://example.org/file' },
+    { apkUrl: 'https://release-assets.githubusercontent.com:1234/file' },
+    { apkUrl: 'https://user@release-assets.githubusercontent.com/file' },
+  ]) assert.throws(() => parsePrivateRelease({ ...response, ...overrides }, repo));
 });
 test('Expo config links an explicit UUID, isolates development and rejects missing CI credentials', () => {
   const keys = [

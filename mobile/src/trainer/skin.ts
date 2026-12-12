@@ -52,6 +52,7 @@ const skeletonVertex=[
  'varying vec3 albedo,normal,world;varying float contour;',
  'void main(){mat4 skin=bones[int(J.x)]*W.x+bones[int(J.y)]*W.y+bones[int(J.z)]*W.z+bones[int(J.w)]*W.w;',
  'world=(skin*vec4(P,1.)).xyz;normal=normalize(mat3(skin)*N);vec3 material=C;',
+ 'if(anatomical>.5 && G<.5 && P.y<.55 && P.y>-.77 && abs(P.x)<.38)material=vec3(.55,.61,.60);',
  'if(anatomical>.5 && G>.5){float tint=tints[int(G+.5)];vec3 surface=mix(vec3(.35,.43,.44),vec3(.74,.78,.72),.32+.68*D);',
  'if(tint>.5)surface=mix(vec3(.20,.66,.70),vec3(.42,.93,.89),D);',
  'if(tint>1.5)surface=mix(vec3(.53,.79,.12),vec3(.82,1.,.30),D);',
@@ -61,7 +62,7 @@ const skeletonFragment=[
  'precision mediump float; varying vec3 albedo,normal,world;varying float contour;uniform vec3 eye; uniform float pickId;',
  'void main(){if(pickId>=0.){gl_FragColor=vec4(pickId/255.,0.,0.,1.);return;}',
  'vec3 n=normalize(normal),v=normalize(eye-world),key=normalize(vec3(-.50,.88,.64)),fill=normalize(vec3(.80,.33,.24));',
- 'float diffuse=.40+.50*max(dot(n,key),0.)+.17*max(dot(n,fill),0.);',
+ 'float diffuse=.42+.48*max(dot(n,key),0.)+.16*max(dot(n,fill),0.)+.13*max(dot(n,normalize(vec3(.24,.65,-.72))),0.);',
  'float edge=pow(1.-max(0.,dot(n,v)),2.8)*(.22+.45*max(n.y,0.));',
  'float gloss=pow(max(dot(n,normalize(v+key)),0.),28.)*.10;',
  'vec3 lit=albedo*diffuse+vec3(.25,.36,.33)*edge+vec3(gloss);gl_FragColor=vec4(lit,1.);}'
@@ -145,3 +146,4 @@ function drawSkin(camera,eye,picking){
  gl.useProgram(prog);gl.enableVertexAttribArray(pos);gl.enableVertexAttribArray(norm);
 }
 `;
+

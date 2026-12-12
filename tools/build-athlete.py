@@ -220,19 +220,27 @@ for g,c,r,angle in region_shapes:
     scores[:,groups.index(g)]=np.maximum(scores[:,groups.index(g)],score)
 broad=np.array(groups,dtype=object)[scores.argmax(1)]
 regions=broad.copy()
-regions[(broad=='Chest')&(y>.374+.09*(ax-.075))]='Upper chest'
+regions[(broad=='Chest')&(y>.365+.17*(ax-.075))]='Upper chest'
 shoulder=broad=='Shoulders'
 regions[shoulder]='Side deltoids'
-regions[shoulder&(z>.022)]='Front deltoids'
-regions[shoulder&(z<-.021)]='Rear deltoids'
-back=broad=='Upper back'
-regions[back&((ax>.099)|(y<.268))]='Latissimus dorsi'
-regions[back&((y>.368-.09*ax)|((ax<.040)&(y>.291)))]='Trapezius'
+regions[shoulder&(z>.034)]='Front deltoids'
+regions[shoulder&(z<-.031)]='Rear deltoids'
+back=np.isin(broad,['Upper back','Lower back'])&(z<-.020)
+# The trapezius narrows towards the lower spine. The latissimus fans up and
+# outward from the lower back. The medial scapular area stays independently selectable.
+regions[back]='Lower back'
+regions[back&(y>.247+.25*ax)]='Upper back'
+lat_border=.024+.19*(y-.16)+1.35*(y-.24)**2
+lat=back&(ax>lat_border)&(y>.089+.15*(ax/.17)**1.65)&(y<.289+.62*ax)
+regions[lat]='Latissimus dorsi'
+trap_width=.012+.73*np.maximum(0,y-.255)
+trap=back&(y>.247)&(ax<trap_width)&(y<.485-.10*ax)
+regions[trap]='Trapezius'
 regions[broad=='Core']='Abdominals'
-regions[(broad=='Core')&(ax>.075)]='Obliques'
+regions[(broad=='Core')&(ax>.058+.12*np.abs(y-.18))]='Obliques'
 groups=['Chest','Upper chest','Front deltoids','Side deltoids','Rear deltoids','Trapezius','Latissimus dorsi','Upper back','Lower back','Biceps','Triceps','Forearms','Abdominals','Obliques','Glutes','Quadriceps','Hamstrings','Calves']
 group=np.array([groups.index(r)+1 for r in regions],dtype=np.uint8)
-neutral=(y>.495)|((arm>.7)&(y<-.064))|(y<-.794)
+neutral=(y>.482)|((y>.435)&(ax<.061))|((y>-.066)&(y<.064)&(ax<.121)&(z>.032))|((arm>.7)&(y<-.064))|(y<-.794)
 group[neutral]=0
 ordered=np.sort(scores,axis=1)
 bellies=np.sort(np.stack(bellies,axis=1),axis=1)

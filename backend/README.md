@@ -31,3 +31,5 @@ Use Node.js 24 or newer. From `backend`, run `npm ci` and `npm test`. The tests 
 ## End-to-end local API check
 
 From the project root, run `node backend/integration/auth.mjs` with Docker running and the mobile dependencies installed. It launches disposable PostgreSQL, Supabase Auth and PostgREST services with loopback-only API ports. The test signs up two accounts, refreshes a session, commits and restores a journal over HTTP, verifies cross-account isolation, rejects a stale revision with HTTP 409 and deletes the accounts. It removes the test network, containers and database volume on completion. Email is auto-confirmed only inside this test.
+
+Migration 004 adds the 330-entry exercise library with current animation references. The private Android release function and deployment credentials are described in [the deployment guide](../docs/DEPLOYMENT.md).

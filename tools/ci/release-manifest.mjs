@@ -44,9 +44,11 @@ assert.match(verification,/Number of signers: 1\b/);
 run(path.join(binaries,'zipalign'+suffix),['-c','-P','16','4',apk]);
 const aapt=path.join(binaries,'aapt'+suffix);
 const badging=run(aapt,['dump','badging',apk]);
+assert(!badging.includes('application-debuggable'),'A debuggable APK cannot serve as a release baseline.');
 const app=badging.match(/^package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'/m);
 assert(app,'APK package/version missing.');
 assert.equal(app[1],'app.gymflow.training');
+assert(Number.isSafeInteger(Number(app[2])) && Number(app[2])>0,'Invalid Android version code.');
 assert.match(app[3],/^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/);
 const native=run(aapt,['dump','xmltree',apk,'AndroidManifest.xml']);
 function meta(name) {
