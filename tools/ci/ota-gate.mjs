@@ -20,7 +20,7 @@ if (channel==='production' && env.GITHUB_EVENT_NAME!=='workflow_dispatch') {
   if(!approved){summary('Production awaits an approved merged pull request or an explicit maintainer workflow dispatch.');process.exit(0);}
 }
 const releases=api('releases?per_page=100');
-const latest=releases.find(r=>!r.draft && (channel==='production' ? !r.prerelease : r.prerelease && r.tag_name.startsWith('preview-')) && r.assets.some(a=>a.name==='gymflow-release.json'));
+const latest=releases.find(r=>!r.draft && (channel==='production' ? !r.prerelease : r.prerelease && (r.tag_name.startsWith('preview-') || r.tag_name.endsWith('-preview'))) && r.assets.some(a=>a.name==='gymflow-release.json'));
 const runtime=JSON.parse(execFileSync(process.execPath,['node_modules/expo-updates/bin/cli.js','runtimeversion:resolve','--platform','android','--workflow','managed'],{cwd:'mobile',encoding:'utf8'})).runtimeVersion;
 if(!runtime)throw Error('Expo could not resolve the native runtime');
 let baseline;
@@ -37,5 +37,6 @@ if(!compatibleRuntime(baseline,{projectId:env.EAS_PROJECT_ID,runtimeVersion:runt
 }
 appendFileSync(env.GITHUB_OUTPUT,'publish=yes\n');
 summary('Matched signed '+latest.tag_name+' for '+channel+' with runtime '+runtime);
+
 
 
