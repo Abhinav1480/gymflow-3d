@@ -11,11 +11,11 @@ const api = path => JSON.parse(gh('api', 'repos/'+repo+'/'+path));
 if (!['production','preview'].includes(channel)) throw Error('Invalid channel');
 if (channel==='production' && env.GITHUB_EVENT_NAME!=='workflow_dispatch') {
   const prs=api('commits/'+env.GITHUB_SHA+'/pulls').filter(pr=>pr.merged_at && pr.base.ref==='main');
-  const approved=prs.some(pr=>gh('pr','view',String(pr.number),'--repo',repo,'--json','reviewDecision,reviews').length && (() => {
+  const approved=prs.some(pr=>{
     const reviews=api('pulls/'+pr.number+'/reviews?per_page=100');
     const latest=new Map(reviews.filter(r=>['APPROVED','DISMISSED','CHANGES_REQUESTED'].includes(r.state)).map(r=>[r.user.login,r]));
     return [...latest.values()].some(r=>r.state==='APPROVED' && r.commit_id===pr.head.sha && ['OWNER','MEMBER','COLLABORATOR'].includes(r.author_association));
-  })());
+  });
   if(!approved){summary('Production awaits an approved merged pull request or an explicit maintainer workflow dispatch.');process.exit(0);}
 }
 const releases=api('releases?per_page=100');
@@ -36,3 +36,4 @@ if(!baseline || baseline.projectId!==env.EAS_PROJECT_ID || baseline.runtimeVersi
 }
 appendFileSync(env.GITHUB_OUTPUT,'publish=yes\n');
 summary('Matched signed '+latest.tag_name+' for '+channel+' with runtime '+runtime);
+

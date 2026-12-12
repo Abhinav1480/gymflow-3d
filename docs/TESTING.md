@@ -1,4 +1,6 @@
-# Verification report
+# Version 1.0 baseline verification
+
+For the 1.1 release see [the upgrade report](UPGRADE-REPORT.md).
 
 The final automated run passed all 18 mobile tests, all four backend tests, the live Auth/PostgREST integration check, and TypeScript. Both mobile platforms produced production Hermes bundles.
 
@@ -49,3 +51,4 @@ The authentication integration check uses Docker and cleans up its disposable se
 - Android supports the home-screen widget. For wearable ecosystems, the user can export individual finished sessions to Health Connect or Apple Health. Direct watch capture and an iOS widget extension are outside this build.
 - The assistant uses deterministic offline rules. It reads training context and diary totals. User-entered notes, external product names, freeform assistant replies and some secondary copy retain their original language. Workout audio reads exercise cues through the device speech engine.
 - A native iPhone build, on-device health export, professional accessibility review and a physical-device performance benchmark remain release checks. Store distribution requires owner-controlled signing and platform review.
+

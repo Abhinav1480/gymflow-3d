@@ -60,8 +60,10 @@ jobs:
           echo "TAG=$tag" >> "$GITHUB_ENV"
           echo "VERSION=$version" >> "$GITHUB_ENV"
       - name: Publish signed release
-        env: {GH_TOKEN: ${{ github.token }}}
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           flags=()
           if [ "$GYMFLOW_UPDATE_CHANNEL" = preview ]; then flags+=(--prerelease); fi
           gh release create "$TAG" --target "$GITHUB_SHA" --title "GYMFLOW 3D $TAG" --notes-file "docs/release-$VERSION.md" "${flags[@]}" releases/GYMFLOW-3D.{apk,aab} releases/*.sha256 releases/gymflow-release.json
+

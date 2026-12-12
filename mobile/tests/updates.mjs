@@ -62,9 +62,11 @@ test('Expo config links an explicit UUID, isolates development and rejects missi
   const old = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
   try {
     keys.forEach((k) => delete process.env[k]);
-    assert.equal(configure({ config: base }).updates.enabled, false);
+    const unlinked = { ...base, extra: { ...base.extra, eas: {} } };
+    assert.equal(configure({ config: unlinked }).updates.enabled, false);
+    assert.equal(configure({ config: base }).updates.enabled, true);
     process.env.GYMFLOW_REQUIRE_OTA = '1';
-    assert.throws(() => configure({ config: base }), /EAS_PROJECT_ID/);
+    assert.throws(() => configure({ config: unlinked }), /EAS_PROJECT_ID/);
     // A test fixture only. This value is never included in application configuration or release builds.
     process.env.EAS_PROJECT_ID = '00000000-0000-4000-8000-000000000001';
     process.env.GYMFLOW_UPDATE_CHANNEL = 'preview';
@@ -92,3 +94,4 @@ test('Expo config links an explicit UUID, isolates development and rejects missi
     }
   }
 });
+
