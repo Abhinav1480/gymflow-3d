@@ -1,0 +1,41 @@
+name: Native runtime parity
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.gitattributes'
+      - 'mobile/fingerprint.config.js'
+      - 'tools/ci/fingerprint-report.mjs'
+      - '.github/workflows/fingerprint.yml'
+permissions:
+  contents: read
+jobs:
+  fingerprint:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      GYMFLOW_REQUIRE_OTA: '1'
+      EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+      GYMFLOW_RELEASE_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - run: npm ci --prefix mobile --include=dev
+      - run: node tools/ci/fingerprint-report.mjs generate fingerprint.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fingerprint-${{ matrix.os }}
+          path: fingerprint.json
+  compare:
+    needs: fingerprint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@v4
+        with: {pattern: 'fingerprint-*'}
+      - run: node tools/ci/fingerprint-report.mjs compare fingerprint-ubuntu-latest/fingerprint.json fingerprint-windows-latest/fingerprint.json
