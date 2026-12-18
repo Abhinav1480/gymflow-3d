@@ -21,6 +21,7 @@ files = [root / name for name in (
 for directory in ("mobile", "backend"):
     files.extend((root / directory).glob("*.json"))
 files.extend((root / "mobile").glob("*.config.js"))
+files += [p for p in [root / ".gitattributes", release / "gymflow-release.json", release / "GYMFLOW-3D.apk.sha256"] if p.exists()]
 for tree in trees:
     for directory, folders, names in os.walk(root / tree):
         folders[:] = sorted(f for f in folders if f not in excluded)
@@ -44,4 +45,6 @@ if apk.exists():
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     assert digest == (release / "GYMFLOW-3D.apk.sha256").read_text().split()[0]
     print("Verified signed APK checksum.")
+
+
 

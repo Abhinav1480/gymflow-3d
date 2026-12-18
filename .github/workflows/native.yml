@@ -56,6 +56,8 @@ jobs:
           tag=v"$version"
           if [ "$GYMFLOW_UPDATE_CHANNEL" = preview ]; then tag=preview-"$version"-"$GITHUB_RUN_NUMBER"; fi
           node tools/ci/release-manifest.mjs --apk releases/GYMFLOW-3D.apk --channel "$GYMFLOW_UPDATE_CHANNEL" --tag "$tag" --notes "docs/release-$version.md" --out releases/gymflow-release.json
+          node tools/ci/fingerprint-report.mjs generate "$RUNNER_TEMP/source-runtime.json"
+          node -e "const expected=require(process.argv[1])[process.env.GYMFLOW_UPDATE_CHANNEL].runtimeVersion; require('node:assert/strict').equal(require('./releases/gymflow-release.json').runtimeVersion,expected,'APK and source runtime differ')" "$RUNNER_TEMP/source-runtime.json"
           (cd releases && sha256sum GYMFLOW-3D.apk > GYMFLOW-3D.apk.sha256 && sha256sum GYMFLOW-3D.aab > GYMFLOW-3D.aab.sha256)
           echo "TAG=$tag" >> "$GITHUB_ENV"
           echo "VERSION=$version" >> "$GITHUB_ENV"
@@ -65,5 +67,6 @@ jobs:
         run: |
           flags=()
           if [ "$GYMFLOW_UPDATE_CHANNEL" = preview ]; then flags+=(--prerelease); fi
-          gh release create "$TAG" --target "$GITHUB_SHA" --title "GYMFLOW 3D $TAG" --notes-file "docs/release-$VERSION.md" "${flags[@]}" releases/GYMFLOW-3D.{apk,aab} releases/*.sha256 releases/gymflow-release.json
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "GYMFLOW 3D $TAG" --notes-file "docs/release-$VERSION.md" "${flags[@]}" releases/GYMFLOW-3D.{apk,aab} releases/GYMFLOW-3D.{apk,aab}.sha256 releases/gymflow-release.json
+
 

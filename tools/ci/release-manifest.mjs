@@ -83,7 +83,9 @@ assert(embedded.id && Array.isArray(embedded.assets),'Embedded update manifest m
 const notes=readFileSync(values.notes,'utf8').trim();
 assert(notes.length>0 && notes.length<=32768,'Release notes must contain 1–32768 characters.');
 const hash=createHash('sha256');
-for await(const chunk of createReadStream(apk))hash.update(chunk);
-const release={version:app[3],versionCode:Number(app[2]),notes,publishedAt:new Date().toISOString(),tag:values.tag,apkName:'GYMFLOW-3D.apk',sha256:hash.digest('hex'),platform:'android',applicationId:app[1],channel:values.channel,projectId,certificateSha256:signer,runtimeVersion};
+let bytes=0;
+for await(const chunk of createReadStream(apk)){hash.update(chunk);bytes+=chunk.length;}
+const release={bytes,version:app[3],versionCode:Number(app[2]),notes,publishedAt:new Date().toISOString(),tag:values.tag,apkName:'GYMFLOW-3D.apk',sha256:hash.digest('hex'),platform:'android',applicationId:app[1],channel:values.channel,projectId,certificateSha256:signer,runtimeVersion};
 writeFileSync(values.out,JSON.stringify(release,null,2)+'\n');
 console.log('Verified '+release.applicationId+' '+release.version+' build '+release.versionCode+' · '+release.channel+' runtime '+runtimeVersion);
+

@@ -1,0 +1,5 @@
+# Keep Expo fingerprint inputs byte-identical in fresh Windows and Linux checkouts.
+mobile/modules/gymflow-vision/** text=auto eol=lf
+mobile/plugins/** text=auto eol=lf
+mobile/eas.json text eol=lf
+mobile/fingerprint.config.js text eol=lf

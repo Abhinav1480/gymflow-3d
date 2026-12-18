@@ -18,6 +18,8 @@ The connected skinned model has 18,022 vertices, 36,040 triangles and 25 joints.
 
 [Matched before-and-after views](trainer-before-after.jpg) · [18 anatomical regions](trainer-regions.jpg) · [Model and performance details](trainer-assets.md)
 
+The renderer builds 45 equipment families from three reusable primitive meshes. They cover nine weight and bar families, nine resistance/accessory families, ten supports and fixtures, thirteen strength stations and four cardio machines. Several machines share a frame with different attachments or movement paths. Each exercise was also reviewed in a rendered contact sheet. [Equipment inventory and visual review](motion-review/README.md)
+
 ## Compatibility and data
 
 The PostgreSQL migration test started with an existing journal, applied the catalog migration twice and checked saved workout days, set records, meal totals, account isolation and revision conflicts. All assertions passed. The original regional-language exercise text has regression coverage. Expanded exercise instructions currently use English fallback where translations are unavailable.
@@ -29,3 +31,4 @@ The linked Expo project is @abhinav_1480/gymflow-3d. Its preview and production 
 At verification, npm reported 19 moderate, three high and zero critical entries in the SDK 54 production dependency tree. The high entries are image-size, postcss and tar. npm proposes a major Expo upgrade for its complete postcss fix. CI reports dependency findings and blocks critical advisories. A version upgrade needs its own compatible native build and regression run.
 
 [Build, update, rollback and credential instructions](DEPLOYMENT.md)
+
