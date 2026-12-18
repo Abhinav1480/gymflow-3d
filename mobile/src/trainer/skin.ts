@@ -48,8 +48,8 @@ const pickIndices=gpuBuffer(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(pickLists.fl
 const skeletonVertex=[
  'precision highp float;',
  'attribute vec3 P,N,C; attribute vec4 J,W; attribute float G,D;',
- 'uniform mat4 bones['+bind.length+'], camera;uniform vec3 eye;uniform float anatomical,tints[19];',
- 'varying vec3 albedo,normal,world;varying float contour;',
+ 'uniform mat4 bones['+bind.length+'], camera;uniform float anatomical,tints[19];',
+ 'varying mediump vec3 albedo,normal,world;varying mediump float contour;',
  'void main(){mat4 skin=bones[int(J.x)]*W.x+bones[int(J.y)]*W.y+bones[int(J.z)]*W.z+bones[int(J.w)]*W.w;',
  'world=(skin*vec4(P,1.)).xyz;normal=normalize(mat3(skin)*N);vec3 material=C;',
  'if(anatomical>.5 && G<.5 && P.y<.55 && P.y>-.77 && abs(P.x)<.38)material=vec3(.55,.61,.60);',
@@ -59,7 +59,7 @@ const skeletonVertex=[
  'material=surface;}albedo=material;contour=D;gl_Position=camera*vec4(world,1.);}'
 ].join('\n');
 const skeletonFragment=[
- 'precision mediump float; varying vec3 albedo,normal,world;varying float contour;uniform vec3 eye; uniform float pickId;',
+ 'precision mediump float; varying mediump vec3 albedo,normal,world;varying mediump float contour;uniform vec3 eye; uniform float pickId;',
  'void main(){if(pickId>=0.){gl_FragColor=vec4(pickId/255.,0.,0.,1.);return;}',
  'vec3 n=normalize(normal),v=normalize(eye-world),key=normalize(vec3(-.50,.88,.64)),fill=normalize(vec3(.80,.33,.24));',
  'float diffuse=.42+.48*max(dot(n,key),0.)+.16*max(dot(n,fill),0.)+.13*max(dot(n,normalize(vec3(.24,.65,-.72))),0.);',

@@ -19,9 +19,9 @@ function mm(a,b){const m=[];for(let j=0;j<4;j++)for(let i=0;i<4;i++)m.push(a[i]*
 function pt(m,v){return [0,1,2].map(i=>m[i]*v[0]+m[4+i]*v[1]+m[8+i]*v[2]+m[12+i])}
 function bone(a,b){const y=unit(sub(b,a)),ref=Math.abs(y[2])>.94?[1,0,0]:[0,0,1],x=unit(cross(y,ref));return axes(x,y,cross(x,y),a)}
 function joint(a,b,pole,l1,l2){let r=sub(b,a),d=clamp(len(r),.001,l1+l2-.00001),n=unit(r),h=(l1*l1-l2*l2+d*d)/(2*d);let v=sub(pole,mul(n,dot(pole,n)));return add(a,add(mul(n,h),mul(unit(v),Math.sqrt(Math.max(0,l1*l1-h*h)))))}
-const vertex='attribute vec3 pos,norm;uniform mat4 model,vp;varying vec3 n,world;void main(){world=(model*vec4(pos,1.)).xyz;vec3 x=model[0].xyz,y=model[1].xyz,z=model[2].xyz;n=normalize(x*norm.x/dot(x,x)+y*norm.y/dot(y,y)+z*norm.z/dot(z,z));gl_Position=vp*model*vec4(pos,1.);}';
+const vertex='attribute vec3 pos,norm;uniform mat4 model,vp;varying mediump vec3 n,world;void main(){world=(model*vec4(pos,1.)).xyz;vec3 x=model[0].xyz,y=model[1].xyz,z=model[2].xyz;n=normalize(x*norm.x/dot(x,x)+y*norm.y/dot(y,y)+z*norm.z/dot(z,z));gl_Position=vp*model*vec4(pos,1.);}';
 const fragment=[
- 'precision mediump float;uniform vec3 color;uniform bool picking,onFloor;uniform vec3 shadows[3];varying vec3 n,world;',
+ 'precision mediump float;uniform vec3 color;uniform bool picking,onFloor;uniform vec3 shadows[3];varying mediump vec3 n,world;',
  'float occlusion(vec3 joint,float width){vec2 d=world.xz-joint.xz;float r=width+.18*joint.y;return exp(-dot(d,d)/(r*r))*.70/(1.+4.*max(0.,joint.y));}',
  'void main(){if(picking){gl_FragColor=vec4(color,1.);return;}vec3 N=normalize(n);',
  'if(onFloor){float r=length(world.xz);float rim=1.-smoothstep(.003,.012,abs(r-1.12));',
