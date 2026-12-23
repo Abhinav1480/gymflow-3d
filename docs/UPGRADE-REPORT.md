@@ -32,3 +32,6 @@ At verification, npm reported 19 moderate, three high and zero critical entries 
 
 [Build, update, rollback and credential instructions](DEPLOYMENT.md)
 
+
+Android WebView 124 testing reproduced the original shader link failure and verified that matching uniform precision restored rendering on the same emulator. The corrected renderer also passed the complete desktop scene sweep.
+

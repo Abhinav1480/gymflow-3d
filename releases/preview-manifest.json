@@ -1,15 +1,16 @@
 {
+  "bytes": 78813452,
   "version": "1.1.0",
   "versionCode": 2,
   "notes": "# GYMFLOW 3D 1.1.0\n\nAndroid version code 2, package `app.gymflow.training`. This release expands the offline exercise library from 54 to 330 and adds anatomical selection, a connected skinned trainer, equipment variants and playback controls. The original exercise IDs stay intact for saved routines and workout history.\n\nDownload the ARM64 APK from the release assets and open it on the phone that already has GYMFLOW installed. Choose **Update** and keep your existing installation. The release’s checksum file and machine-readable manifest identify the exact download. Android asks you to approve installation of native versions.\n\nThe production build uses the linked Expo project and production update channel. Compatible JavaScript and bundled assets can arrive on a later launch. Changes to native code or permissions require another signed Android installation.\n\nExercise scenes are original software demonstrations. External professional technique review and physical-device testing are separate from the automated scene tests.",
-  "publishedAt": "2026-12-12T06:31:14.238Z",
-  "tag": "v1.1.0-preview",
+  "publishedAt": "2026-12-18T08:47:53.172Z",
+  "tag": "preview-1.1.0-2",
   "apkName": "GYMFLOW-3D.apk",
-  "sha256": "6c82ff59a3a22bb3a59ed3e2392b8f337ce4076690af735b67544f4af8081d72",
+  "sha256": "6bc9aaba61c8ea582c696039917b8159ba632cdc65fe042ff71d63fa4c6547ce",
   "platform": "android",
   "applicationId": "app.gymflow.training",
   "channel": "preview",
   "projectId": "16d19367-9004-48a9-b3d0-9aad524fcf91",
   "certificateSha256": "61f265af6eefbafc524936acb53a4c5791ee717c0bd949b4d76d576b5a7b4a32",
-  "runtimeVersion": "60bbf7611c303a6b66e9c55f12db3156f6905dd5"
+  "runtimeVersion": "0e9e649deb63b9083c0894bf2180babc1ea04e05"
 }

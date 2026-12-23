@@ -59,7 +59,8 @@ try {
     if ($LASTEXITCODE -ne 0 -or !$fingerprint -or $fingerprint.Matches[0].Groups[1].Value.Replace(':','') -ine $expected) {
         throw 'Android certificate differs from the original GYMFLOW app. Release stopped.'
     }
-    & .\gradlew.bat $task "-PreactNativeArchitectures=$Architectures" '-PnewArchEnabled=false' --max-workers=3 --console=plain
+    # Expo SDK 54 omits the channel and native source bytes from the incremental task inputs.
+    & .\gradlew.bat ':app:createReleaseUpdatesResources' --rerun ':app:createBundleReleaseJsAndAssets' --rerun $task "-PreactNativeArchitectures=$Architectures" '-PnewArchEnabled=false' --max-workers=3 --console=plain
     if ($LASTEXITCODE) { throw 'Android build failed.' }
     [void](New-Item -ItemType Directory -Force $destination)
     $output = Join-Path $destination "$OutputName.$extension"
