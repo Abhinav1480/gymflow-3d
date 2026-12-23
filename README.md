@@ -54,7 +54,7 @@ Install JDK 17, Android SDK Platform 36, Build Tools 36.0.0, NDK 27.1.12297006 a
 .\tools\build-android.ps1 -Bundle
 ```
 
-The script generates a native project when needed, builds a release with embedded JavaScript, and writes its artifact and checksum into `releases`. The Windows preview signing material is stored under the current user’s LocalAppData directory in `GymFlow3D/signing`. The preview password uses Windows current-user DPAPI. For your production upload key, supply `GYMFLOW_KEYSTORE`, `GYMFLOW_KEY_ALIAS`, `GYMFLOW_KEY_PASSWORD` and `GYMFLOW_STORE_PASSWORD` through your signing environment.
+The script generates a native project when needed, builds a release with embedded JavaScript, and writes its artifact and checksum into `releases`. The Windows preview signing material is stored under the current user’s LocalAppData directory in `GymFlow3D/signing`. The preview password uses Windows current-user DPAPI. To supply the same original signing key from another protected environment, set `GYMFLOW_KEYSTORE`, `GYMFLOW_KEY_ALIAS`, `GYMFLOW_KEY_PASSWORD` and `GYMFLOW_STORE_PASSWORD` through your signing environment.
 
 ### EAS and iOS
 
@@ -82,4 +82,5 @@ To enable cloud features, copy `mobile/.env.example` to `mobile/.env`, set the S
 - [Database migrations](backend/migrations) and [notification endpoint](backend/supabase/functions/push-test)
 - [Tests, known limits and device acceptance](docs/TESTING.md)
 - [Asset and data licensing](docs/ASSETS.md)
+
 

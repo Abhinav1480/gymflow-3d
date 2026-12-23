@@ -35,3 +35,5 @@ At verification, npm reported 19 moderate, three high and zero critical entries 
 
 Android WebView 124 testing reproduced the original shader link failure and verified that matching uniform precision restored rendering on the same emulator. The corrected renderer also passed the complete desktop scene sweep.
 
+
+The final ARM64 Android 1.1.0 build 2 APK is 78,813,452 bytes (78.81 MB, 75.16 MiB). Binary verification confirmed the original certificate, 16 KiB alignment, production channel and runtime 3fd9bd0d384b016502247c49fe8b7e2bc91d5e72. The phone package targets ARM64 devices. Emulator builds are provided separately for testing.
