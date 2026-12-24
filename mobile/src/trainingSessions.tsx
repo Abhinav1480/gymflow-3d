@@ -209,6 +209,7 @@ export function Live({
               {tr('Exercise')} {s.current + 1} / {s.items.length}
             </T>
             <T>{e.cue}</T>
+            <T>Watch for this mistake · {e.mistake}</T>
             <T kind="dim">
               {e.breathing} {e.safety}
             </T>

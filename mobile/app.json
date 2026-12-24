@@ -3,13 +3,13 @@
     "name": "GYMFLOW 3D",
     "slug": "gymflow-3d",
     "scheme": "gymflow",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "app.gymflow.training",
-      "versionCode": 2,
+      "versionCode": 3,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/foreground.png",
@@ -26,7 +26,7 @@
     "ios": {
       "bundleIdentifier": "app.gymflow.training",
       "supportsTablet": true,
-      "buildNumber": "2",
+      "buildNumber": "3",
       "entitlements": {
         "com.apple.developer.healthkit": true
       },

@@ -18,6 +18,7 @@ import * as Haptics from 'expo-haptics';
 import * as Splash from 'expo-splash-screen';
 import type { Session } from '@supabase/supabase-js';
 import { LanguageContext } from './src/language';
+import { StepCounterProvider } from './src/StepCounter';
 import Onboarding from './src/Onboarding';
 import { ApplicationUpdates, UpdateCheckRecorder } from './src/ApplicationUpdates';
 import { restartBlock } from './src/updateModel';
@@ -63,7 +64,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <UpdateCheckRecorder />
-      <Root />
+      <StepCounterProvider><Root /></StepCounterProvider>
     </SafeAreaProvider>
   );
 }
@@ -308,6 +309,8 @@ function Root() {
     return () => sub.remove();
   }, [edit, screen]);
   function applyProfile(profile: Profile) {
+    if (!journal || profile.experience !== journal.profile.experience)
+      profile = {...profile, levelSince: Date.now()};
     if (journal) persist({ ...journal, profile });
     else
       persist({
@@ -464,7 +467,7 @@ function Root() {
                 </View>
                 <View style={{ flex: 1 }}>
                   {screen === 'home' ? (
-                    <Home j={journal} go={go} quick={quick} />
+                    <Home saveCoach={persist} j={journal} go={go} quick={quick} />
                   ) : screen === 'explore' ? (
                     <Page>
                       <Label>MOVEMENT LAB</Label>
@@ -642,4 +645,5 @@ function Achievements({ j }: { j: Journal }) {
     </Page>
   );
 }
+
 

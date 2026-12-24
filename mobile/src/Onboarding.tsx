@@ -21,7 +21,7 @@ export default function Onboarding({
   onDone: (p: Profile) => void;
   onBack?: () => void;
 }) {
-  const [p, set] = useState<Profile>(initial ?? defaultProfile),
+  const [p, set] = useState<Profile>(initial ? {...initial, experience: initial.experience === 'Experienced' ? 'Advanced' : initial.experience} : defaultProfile),
     [step, go] = useState(0);
   const c = usePalette();
   function field<K extends keyof Profile>(k: K, value: Profile[K]) {
@@ -54,13 +54,12 @@ export default function Onboarding({
         />
       )}
       <Title>
-        {['Make it yours.', 'Your training space.', 'Set your rhythm.'][step]}
+        {['Meet your coach.', 'Your training space.', 'Set your rhythm.'][step]}
       </Title>
       {step === 0 ? (
         <>
           <Body>
-            Build a plan around the things you enjoy. You can change these
-            choices anytime.
+            Choose your current experience. Your coach will plan practice days, time for recovery and a gradual path forward.
           </Body>
           <Label>YOUR NAME</Label>
           <Field
@@ -77,7 +76,7 @@ export default function Onboarding({
           />
           <Label>EXPERIENCE</Label>
           <Choices
-            options={['Beginner', 'Intermediate', 'Experienced']}
+            options={['Beginner', 'Intermediate', 'Advanced']}
             selected={[p.experience]}
             toggle={(v) => field('experience', v)}
           />

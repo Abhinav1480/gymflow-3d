@@ -2,6 +2,8 @@ import React, { useRef, useState, useEffect } from 'react';
 import { Animated, ImageBackground, Pressable, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { LinearGradient } from 'expo-linear-gradient';
+import Coach from './Coach';
+import StepCounter from './StepCounter';
 import type { Journal } from './storage';
 import { todayPlan, dateKey, offsetDate, exercises } from './trainingModel';
 import { getWellnessSummary } from './Wellness';
@@ -71,10 +73,12 @@ export const copy = {
   ],
 };
 export function Home({
+  saveCoach,
   j,
   go,
   quick,
 }: {
+  saveCoach: (journal: Journal) => void;
   j: Journal;
   go: (s: Screen) => void;
   quick: () => void;
@@ -191,12 +195,12 @@ export function Home({
               {active?.name ?? r.name}
             </Text>
             <Text style={{ color: '#D6E1D0', fontWeight: '600' }}>
-              {r.items.length
-                ? r.items.length +
+              {(active?.items ?? r.items).length
+                ? (active?.items ?? r.items).length +
                   ' exercises  ·  ' +
                   [
                     ...new Set(
-                      r.items.map(
+                      (active?.items ?? r.items).map(
                         (i) => all.find((e) => e.id === i.exerciseId)?.muscle,
                       ),
                     ),
@@ -215,6 +219,8 @@ export function Home({
           </View>
         </LinearGradient>
       </ImageBackground>
+      <Coach journal={j} save={saveCoach} go={go} />
+      <StepCounter />
       <View
         style={{
           flexDirection: 'row',

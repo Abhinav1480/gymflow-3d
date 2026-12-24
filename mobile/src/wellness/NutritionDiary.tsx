@@ -122,6 +122,10 @@ export function NutritionDiary({ value, onChange }: Props) {
     if (entry) setMeal(entry.meal);
     change('portion');
   };
+  const confirmPhotoMatch = (food: Food) => {
+    choose(food);
+    setGrams('');
+  };
   const number = Number(grams),
     valid = validGrams(number);
   function log() {
@@ -476,6 +480,7 @@ export function NutritionDiary({ value, onChange }: Props) {
               </T>
             )}
             <T>Portion weight (g)</T>
+            <T kind="dim">Use the weight on the packet or enter your own estimate. For half a packet, use half its weight. For a mixed dish, choose a matching recipe or add the ingredients separately.</T>
             <Field
               keyboardType="decimal-pad"
               value={grams}
@@ -484,7 +489,7 @@ export function NutritionDiary({ value, onChange }: Props) {
             />
             {valid &&
               nutrients
-                .filter((k) => selected.per100[k] !== undefined)
+                .filter((k) => k !== 'protein' && k !== 'fiber' && selected.per100[k] !== undefined)
                 .map((k) => (
                   <T key={k}>
                     {nutrientLabel[k]} ·{' '}
@@ -493,6 +498,23 @@ export function NutritionDiary({ value, onChange }: Props) {
                   </T>
                 ))}
           </Card>
+          {valid && (
+            <Card>
+              <T kind="h">Food mentor</T>
+              {(['protein', 'fiber'] as const).map(key => (
+                <T key={key}>{tr(nutrientLabel[key])} · {selected.per100[key] === undefined
+                  ? tr('Amount unavailable')
+                  : format(selected.per100[key]! * number / 100) + ' g'}</T>
+              ))}
+              <T kind="dim">These estimates cover the portion you entered. A photo cannot measure the serving or identify every ingredient.</T>
+              <T>{selected.per100.protein !== undefined && selected.per100.protein >= 8
+                ? 'For a meal, try pairing this with rice or roti and a vegetable or fruit you enjoy.'
+                : selected.per100.fiber !== undefined && selected.per100.fiber >= 3
+                  ? 'Try this alongside a protein food you enjoy, such as curd, tofu, eggs or dal.'
+                  : 'For a meal, you could add dal or beans for protein and fiber, or pair this with curd and fruit.'}</T>
+              <T kind="dim">Choose portions that fit your appetite. A snack can be just one food.</T>
+            </Card>
+          )}
           {mealSelector}
           <Button
             active
@@ -722,7 +744,7 @@ export function NutritionDiary({ value, onChange }: Props) {
               <T kind="h">Possible matches</T>
               {foodButtons(
                 all.filter((f) => hints.includes(f.id)),
-                choose,
+                confirmPhotoMatch,
               )}
             </>
           )}

@@ -4,6 +4,7 @@ export type { Exercise };
 export type TrainingProfile = {
   equipment?: string[];
   experience?: string;
+  levelSince?: number;
   days?: number[];
   limitations?: string;
   duration?: number;
@@ -114,11 +115,30 @@ export function initialTraining(profile: TrainingProfile = {}): TrainingData {
   }
   const base = gentle ? restDay() : presetRoutines.find(r => r.name === name)!;
   const length = profile.duration ?? 30;
+  const level = profile.experience === 'Experienced' ? 'Advanced' : profile.experience ?? 'Beginner';
+  const has = (item: string) => profile.equipment?.includes(item);
+  const push = level === 'Beginner' ? 'wall-push-up' : 'push-up';
+  const pull = has('Dumbbells') ? 'dumbbell-curl' : has('Resistance band') ? 'band-curl' : 'bird-dog';
+  const plans = [
+    ['squat', push, pull, 'glute-bridge', 'dead-bug'],
+    ['glute-bridge', has('Dumbbells') ? 'hammer-curl' : push, 'dead-bug', 'calf-raise', 'bird-dog'],
+    ['calf-raise', 'squat', 'bird-dog', push, 'glute-bridge'],
+  ];
+  if (has('Dumbbells') && has('Bench') && level !== 'Beginner') {
+    plans[0][1] = 'dumbbell-chest-press';
+    plans[0][2] = 'single-arm-dumbbell-row';
+    plans[2][2] = 'single-arm-dumbbell-row';
+  }
+  const count = length < 20 ? 2 : length < 35 ? 3 : level === 'Advanced' ? 5 : 4;
+  const strength = !gentle && !['Walking session','Easy mobility'].includes(name);
   const week = weekdays.map((_, i) =>
     slots.includes(i)
       ? {
-          name: base.name,
-          items: base.items
+          name: strength ? base.name + ' · ' + ['A','B','C'][slots.indexOf(i)] : base.name,
+          items: strength ? plans[slots.indexOf(i)].slice(0,count).map(id => ({
+            ...prescription(id), sets: level === 'Advanced' && length >= 35 ? 3 : 2,
+            reps: level === 'Beginner' ? 8 : 10,
+          })) : base.items
             .slice(0, length < 20 ? 2 : length < 35 ? 3 : 4)
             .map((p) => ({ ...p })),
         }

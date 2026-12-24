@@ -1,5 +1,13 @@
 import type {TranslationPair} from './workflowLanguage';
 const foods=`
+Food mentor|भोजन साथी|ఆహార మార్గదర్శి
+Amount unavailable|मात्रा की जानकारी उपलब्ध नहीं है|పరిమాణం వివరాలు అందుబాటులో లేవు
+Use the weight on the packet or enter your own estimate. For half a packet, use half its weight. For a mixed dish, choose a matching recipe or add the ingredients separately.|पैकेट पर लिखा वज़न या अपना अनुमान दर्ज करें। आधे पैकेट के लिए आधा वज़न लिखें। मिले-जुले व्यंजन के लिए मिलती-जुलती रेसिपी चुनें या सामग्री अलग-अलग जोड़ें।|ప్యాకెట్‌పై ఉన్న బరువు లేదా మీ అంచనాను నమోదు చేయండి. సగం ప్యాకెట్ తింటే సగం బరువు నమోదు చేయండి. మిశ్రమ వంటకానికి సరిపోయే రెసిపీని ఎంచుకోండి లేదా పదార్థాలను విడిగా జోడించండి.
+These estimates cover the portion you entered. A photo cannot measure the serving or identify every ingredient.|ये अनुमान आपकी दर्ज की गई मात्रा के लिए हैं। फ़ोटो से परोसी गई मात्रा या सभी सामग्री का पता नहीं चल सकता।|ఈ అంచనాలు మీరు నమోదు చేసిన పరిమాణానికి వర్తిస్తాయి. ఫొటోతో వడ్డించిన పరిమాణాన్ని కొలవడం లేదా ప్రతి పదార్థాన్ని గుర్తించడం సాధ్యం కాదు.
+For a meal, try pairing this with rice or roti and a vegetable or fruit you enjoy.|भोजन में इसके साथ चावल या रोटी और अपनी पसंद की सब्ज़ी या फल ले सकते हैं।|భోజనంలో దీనితో పాటు అన్నం లేదా రొట్టె, మీకు ఇష్టమైన కూరగాయ లేదా పండు తీసుకోవచ్చు.
+Try this alongside a protein food you enjoy, such as curd, tofu, eggs or dal.|इसके साथ अपनी पसंद का प्रोटीन वाला भोजन ले सकते हैं, जैसे दही, टोफू, अंडा या दाल।|దీనితో పాటు పెరుగు, టోఫు, గుడ్డు లేదా పప్పు వంటి మీకు ఇష్టమైన ప్రోటీన్ ఆహారం తీసుకోవచ్చు.
+For a meal, you could add dal or beans for protein and fiber, or pair this with curd and fruit.|भोजन में प्रोटीन और फ़ाइबर के लिए दाल या बीन्स जोड़ सकते हैं या इसके साथ दही और फल ले सकते हैं।|భోజనంలో ప్రోటీన్, పీచు కోసం పప్పు లేదా చిక్కుళ్లు చేర్చవచ్చు. దీనితో పెరుగు, పండు కూడా తీసుకోవచ్చు.
+Choose portions that fit your appetite. A snack can be just one food.|अपनी भूख के हिसाब से मात्रा चुनें। नाश्ते में सिर्फ़ एक चीज़ भी ले सकते हैं।|మీ ఆకలికి తగిన పరిమాణం ఎంచుకోండి. చిరుతిండిగా ఒక్క ఆహారం కూడా తీసుకోవచ్చు.
 Identify this food|यह भोजन पहचानें|ఈ ఆహారాన్ని గుర్తించండి
 Identifying…|पहचान रहे हैं…|గుర్తిస్తోంది…
 Looking up…|खोज रहे हैं…|వెతుకుతోంది…

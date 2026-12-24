@@ -45,7 +45,7 @@ function TrainerPanel({exercise,compact=false,explorer=false,onMuscleSelect}:Pro
   const [library,setLibrary]=useState(false);
   const matches=useMemo(()=>library?routines.filter(r=>(r[1]+' '+tr(r[1])+' '+tr(r[2])).toLowerCase().includes(query.trim().toLowerCase())):[],[library,query,locale]);
   const [muscle,setMuscle]=useState('');
-  const [overlay,setOverlay]=useState(body);
+  const [overlay,setOverlay]=useState(true);
   const [playing,setPlaying]=useState(!body);
   const [loop,setLoop]=useState(true);
   const [speed,setSpeed]=useState(1);
@@ -70,7 +70,7 @@ function TrainerPanel({exercise,compact=false,explorer=false,onMuscleSelect}:Pro
     if(m.type==='error')setError(String(m.value));
     if(m.type==='ready'){command('scene',config);command('panMode',panMode);command('seek',cursor.current);command('speed',speed);command('loop',loop);command('overlay',overlay);if(muscle)command('select',muscle);command('play',playing)}
   };
-  const change=(id:string,map:boolean)=>{setChosen(id);setBody(map);setPlaying(!map);setOverlay(map);cursor.current=0;setPhase(0);setMuscle('');setLibrary(false);setError('')};
+  const change=(id:string,map:boolean)=>{setChosen(id);setBody(map);setPlaying(!map);setOverlay(true);cursor.current=0;setPhase(0);setMuscle('');setLibrary(false);setError('')};
   if(!selected&&!body)return <View style={s.panel}><Text style={s.title}>{tr('Movement guide')}</Text><Text style={s.note}>{tr('A 3D demonstration is unavailable for this exercise.')}</Text></View>;
   const panel=(full:boolean)=><View style={[s.panel,full&&{flex:1,borderRadius:0}]}>
     <View style={s.heading}><View style={{flex:1}}><Text style={s.kicker}>{tr(body?'ANATOMY ATLAS':'MOVEMENT STUDIO')}</Text>

@@ -32,7 +32,7 @@ function wake(){dirty=true;if(!dead&&!frame&&!document.hidden)frame=requestAnima
 function tick(now){frame=0;if(dead)return;if(previous&&playing){let delta=Math.min(90,now-previous);phase+=delta*speed/4400;if(phase>=1){if(loop)phase%=1;else{phase=1;playing=false;message('playing',false)}}dirty=true}if(previous&&playing&&now-previous>42){if(++slow>30)quality=1}else slow=0;previous=now;
 if(dirty){build((1-cos(phase*2*pi))/2,phase);draw();dirty=false;if(now-lastTick>170){message('phase',phase);lastTick=now}}if(playing&&!document.hidden)frame=requestAnimationFrame(tick)}
 window.command=function(action,value){
-if(action==='scene'){id=value.id;primary=value.primary;secondary=value.secondary;primaryRegions=value.primaryRegions;secondaryRegions=value.secondaryRegions;selected='';phase=0;playing=!value.explorer;anatomy=value.explorer;previous=0;reset()}
+if(action==='scene'){id=value.id;primary=value.primary;secondary=value.secondary;primaryRegions=value.primaryRegions;secondaryRegions=value.secondaryRegions;selected='';phase=0;playing=!value.explorer;exploring=value.explorer;anatomy=true;previous=0;reset()}
 if(action==='focus'&&landmarks[value]&&rigPose){focusedGroup=value;zoom=2.35;
  const rear=['Upper back','Lower back','Glutes','Hamstrings','Triceps','Calves','Rear deltoids','Trapezius','Latissimus dorsi'].includes(value);
  const oblique=value==='Side deltoids'||value==='Obliques',lateral=oblique?1.6:value==='Latissimus dorsi'?.82:.35;

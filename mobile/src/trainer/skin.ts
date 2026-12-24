@@ -52,11 +52,11 @@ const skeletonVertex=[
  'varying mediump vec3 albedo,normal,world;varying mediump float contour;',
  'void main(){mat4 skin=bones[int(J.x)]*W.x+bones[int(J.y)]*W.y+bones[int(J.z)]*W.z+bones[int(J.w)]*W.w;',
  'world=(skin*vec4(P,1.)).xyz;normal=normalize(mat3(skin)*N);vec3 material=C;',
- 'if(anatomical>.5 && G<.5 && P.y<.55 && P.y>-.77 && abs(P.x)<.38)material=vec3(.55,.61,.60);',
+ 'if(anatomical>1.5 && G<.5 && P.y<.55 && P.y>-.77 && abs(P.x)<.38)material=vec3(.55,.61,.60);',
  'if(anatomical>.5 && G>.5){float tint=tints[int(G+.5)];vec3 surface=mix(vec3(.35,.43,.44),vec3(.74,.78,.72),.32+.68*D);',
  'if(tint>.5)surface=mix(vec3(.20,.66,.70),vec3(.42,.93,.89),D);',
  'if(tint>1.5)surface=mix(vec3(.53,.79,.12),vec3(.82,1.,.30),D);',
- 'material=surface;}albedo=material;contour=D;gl_Position=camera*vec4(world,1.);}'
+ 'if(tint>.5 || anatomical>1.5)material=surface;}albedo=material;contour=D;gl_Position=camera*vec4(world,1.);}'
 ].join('\n');
 const skeletonFragment=[
  'precision mediump float; varying mediump vec3 albedo,normal,world;varying mediump float contour;uniform vec3 eye; uniform float pickId;',
@@ -135,7 +135,7 @@ function drawSkin(camera,eye,picking){
  if(!rigPose)return;
  gl.useProgram(skinProgram);
  gl.uniformMatrix4fv(skinU.camera,false,camera);gl.uniformMatrix4fv(skinU.bones,false,palette);
- gl.uniform3fv(skinU.eye,eye);gl.uniform1f(skinU.anatomy,anatomy?1:0);
+ gl.uniform3fv(skinU.eye,eye);gl.uniform1f(skinU.anatomy,anatomy?(exploring?2:1):0);
  const main=primaryRegions||regionFamilies[primary]||[primary],helper=secondaryRegions||regionFamilies[secondary]||[secondary];
  gl.uniform1fv(skinU.tints,new Float32Array([0,...groups.map(g=>g===selected||main.includes(g)?2:helper.includes(g)?1:0)]));
  for(const a of attributes){if(a.location<0)continue;gl.enableVertexAttribArray(a.location);gl.bindBuffer(gl.ARRAY_BUFFER,a.buffer);gl.vertexAttribPointer(a.location,a.size,a.type,a.normalized,a.stride,0)}

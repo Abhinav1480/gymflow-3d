@@ -11,6 +11,20 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
 class GymFlowVisionModule : Module() {
+  private var stepManager: android.hardware.SensorManager? = null
+  private val stepListener = object : android.hardware.SensorEventListener {
+    override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) = Unit
+    override fun onSensorChanged(event: android.hardware.SensorEvent) {
+      sendEvent("stepReading", mapOf("raw" to event.values[0].toDouble()))
+    }
+  }
+  private fun stopSteps() {
+    stepManager?.unregisterListener(stepListener)
+    stepManager = null
+  }
+  private fun manager() = requireNotNull(appContext.reactContext)
+    .getSystemService(android.content.Context.SENSOR_SERVICE) as android.hardware.SensorManager
+
   private val pose by lazy {
     PoseDetection.getClient(PoseDetectorOptions.Builder().setDetectorMode(PoseDetectorOptions.STREAM_MODE).build())
   }
@@ -26,6 +40,17 @@ class GymFlowVisionModule : Module() {
   }
   override fun definition() = ModuleDefinition {
     Name("GymFlowVision")
+    Events("stepReading")
+    Function("hasStepSensor") { manager().getDefaultSensor(android.hardware.Sensor.TYPE_STEP_COUNTER) != null }
+    Function("startSteps") {
+      stopSteps()
+      val manager = manager()
+      val sensor = manager.getDefaultSensor(android.hardware.Sensor.TYPE_STEP_COUNTER)
+      val registered = sensor != null && manager.registerListener(stepListener, sensor, android.hardware.SensorManager.SENSOR_DELAY_NORMAL)
+      if (registered) stepManager = manager
+      registered
+    }
+    Function("stopSteps") { stopSteps() }
     AsyncFunction("exportWorkout") { id:String, name:String, started:Double, ended:Double, duration:Double, pauses:String ->
       require(android.os.Build.VERSION.SDK_INT >= 34) { "Health Connect requires Android 14 or later." }
       HealthExport.workout(requireNotNull(appContext.reactContext),id,name,started.toLong(),ended.toLong(),duration.toLong(),pauses)
@@ -43,7 +68,7 @@ class GymFlowVisionModule : Module() {
         names[p.landmarkType]?.let { name -> mapOf("name" to name,"x" to p.position.x / width, "y" to p.position.y / height,"confidence" to p.inFrameLikelihood) }
       }
     }
-    OnDestroy { pose.close(); classifier.close() }
+    OnDestroy { stopSteps(); pose.close(); classifier.close() }
   }
 }
 
