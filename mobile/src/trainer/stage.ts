@@ -42,7 +42,7 @@ for(let i=0;i<profile.length-1;i++)for(let j=0;j<sides;j++){data.push(...v(i,j),
 const ball=loft(Array.from({length:15},(_,i)=>[-cos(pi*i/14),sin(pi*i/14)])), tube=loft([[-1,.001],[-1,1],[1,1],[1,.001]]);
 const cube=(()=>{let d=[];for(let i=0;i<3;i++)for(const sign of [-1,1]){for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]){let p=[0,0,0],n=[0,0,0];p[i]=n[i]=sign;p[(i+1)%3]=a;p[(i+2)%3]=b;d.push(...p,...n)}}return mesh(d)})();
 
-const skin=[.73,.52,.39],jersey=[.26,.31,.32],shorts=[.14,.18,.20],shoe=[.76,.79,.73],lime=[.76,1,.20],cyan=[.17,.80,.86],steel=[.36,.42,.43],rubber=[.21,.235,.245],hair=[.10,.085,.075],floor=[.09,.115,.12];
+const skin=[.73,.52,.39],jersey=[.26,.31,.32],shorts=[.14,.18,.20],shoe=[.76,.79,.73],lime=[.76,1,.20],cyan=[.17,.80,.86],steel=[.36,.42,.43],rubber=[.21,.235,.245],hair=[.10,.085,.075],floor=[.020,.023,.026];
 let items=[],base=translate([0,0,0]),exploring=cfg.explorer,anatomy=true,selected='',id=cfg.id,primary=cfg.primary,secondary=cfg.secondary,primaryRegions=cfg.primaryRegions,secondaryRegions=cfg.secondaryRegions;
 function put(g,m,c,group){items.push([g,mm(base,m),anatomy&&group?(group===selected||group===primary?lime:group===secondary?cyan:[.48,.56,.53]):c,group])}
 function shape(g,p,s,c,group){put(g,mm(translate(p),scale(...s)),c,group)}

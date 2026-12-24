@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, Image, View } from 'react-native';
+import { AppState, Image, Text, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import {
   Button,
@@ -8,7 +8,6 @@ import {
   Row,
   T,
   ThemeContext,
-  useColors,
 } from '../trainingUi';
 import { analyzeFrame, vision } from './camera';
 import { advancePose } from './pose';
@@ -20,7 +19,6 @@ const initial: RepState = {
   feedback: 'Set your phone to the side so it can see your movement.',
 };
 function Form() {
-  const c = useColors();
   const [permission, ask] = useCameraPermissions();
   const [active, setActive] = useState(false),
     [ready, setReady] = useState(false),
@@ -89,7 +87,9 @@ function Form() {
     ),
   ];
   // Use the analyzed frame for the overlay so asynchronous camera capture does not displace joints.
-  const height = 250,
+  const tracking = active && status.confidence >= 0.55;
+  const signal = tracking ? '#70efa6' : '#ff847e';
+  const height = active ? 250 : 98,
     scale = Math.min(width / aspect, height),
     dx = (width - scale * aspect) / 2,
     dy = (height - scale) / 2;
@@ -122,7 +122,10 @@ function Form() {
         <View
           style={{
             height,
-            backgroundColor: c.bg,
+            backgroundColor: '#101414',
+            justifyContent: 'center',
+            borderWidth: 1,
+            borderColor: active ? signal : '#393e40',
             overflow: 'hidden',
             borderRadius: 12,
           }}
@@ -141,14 +144,17 @@ function Form() {
               }}
             />
           )}
-          {image && (
+          {!active && <Text style={{color: '#d1d8d5', textAlign: 'center', paddingHorizontal: 12}}>
+            {pattern === 'Squat' ? 'Frame your hip, knee and ankle from the side.' : 'Frame your shoulder, elbow and wrist from the side.'}
+          </Text>}
+          {active && image && (
             <Image
               source={{ uri: image }}
               resizeMode="contain"
               style={{ position: 'absolute', width: '100%', height: '100%' }}
             />
           )}
-          {edges.map(([a, b]) => {
+          {active && edges.map(([a, b]) => {
             const first = points.find(
                 (p) => p.name === a && p.confidence > 0.55,
               ),
@@ -168,13 +174,13 @@ function Form() {
                   top: y - 1.5,
                   width: len,
                   height: 3,
-                  backgroundColor: c.accent,
+                  backgroundColor: signal,
                   transform: [{ rotate: Math.atan2(vy, vx) + 'rad' }],
                 }}
               />
             );
           })}
-          {points
+          {active && points
             .filter((p) => p.confidence > 0.55)
             .map((p) => (
               <View
@@ -186,10 +192,15 @@ function Form() {
                   width: 6,
                   height: 6,
                   borderRadius: 3,
-                  backgroundColor: c.text,
+                  backgroundColor: '#ffffff',
                 }}
               />
             ))}
+          {active && <View pointerEvents="none" style={{position: 'absolute', top: 8, left: 8, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, backgroundColor: '#101414'}}>
+            <View style={{width: 8, height: 8, borderRadius: 4, backgroundColor: signal}} />
+            <Text style={{color: signal, fontWeight: '700'}}>{tracking ? 'Tracking' : 'Finding joints'}</Text>
+            <Text style={{color: '#ffffff'}}>{status.reps} reps</Text>
+          </View>}
         </View>
         <T kind="h">{status.reps} estimated reps</T>
         <T>Landmark confidence · {Math.round(status.confidence * 100)}%</T>

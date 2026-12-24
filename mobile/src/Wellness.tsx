@@ -22,6 +22,7 @@ type Common = {
   onChange: (state: WellnessState) => void;
 };
 export type WellnessProps = Common & {
+  startPhoto?: boolean;
   section: 'nutrition' | 'recovery' | 'reminders';
   light?: boolean;
   workoutDays?: number[];
@@ -303,6 +304,7 @@ function ReminderSettings({
 }
 export function Wellness({
   section,
+  startPhoto = false,
   value,
   onChange,
   light = false,
@@ -312,7 +314,7 @@ export function Wellness({
   return (
     <ThemeContext.Provider value={light}>
       {section === 'nutrition' ? (
-        <NutritionDiary value={value} onChange={onChange} />
+        <NutritionDiary key={startPhoto ? 'photo' : 'diary'} value={value} onChange={onChange} startPhoto={startPhoto} />
       ) : section === 'recovery' ? (
         <Recovery value={value} onChange={onChange} onPlanner={onPlanner} />
       ) : (

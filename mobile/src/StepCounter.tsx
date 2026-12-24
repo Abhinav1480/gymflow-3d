@@ -1,8 +1,9 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { AppState, PermissionsAndroid, Platform } from 'react-native';
+import { Pressable, Text, View, AppState, PermissionsAndroid, Platform } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 import * as SecureStore from 'expo-secure-store';
-import { Body, Button, Card, Label } from './ui';
+import { usePalette } from './ui';
+import Feather from '@expo/vector-icons/Feather';
 
 type Steps = {
   hasStepSensor(): boolean;
@@ -82,12 +83,16 @@ export function StepCounterProvider({children}: {children: React.ReactNode}) {
 
 export default function StepCounter() {
   const state = useContext(Context);
+  const c = usePalette();
   if (!state) return null;
   const { available, enabled, loaded, count, message, busy, toggle } = state;
-  return <Card><Label>Step counter</Label>
-    <Body>{!available ? 'Step sensor unavailable on this device.' : enabled ? count.toLocaleString() + ' steps recorded today' : 'Step tracking is off.'}</Body>
-    {available && <><Body>Tracks steps across app screens. On return, adds any steps your phone recorded while the app was in the background. Your total stays on this device.</Body>
-      <Button secondary title={enabled ? 'Turn off step tracking' : 'Enable step tracking'} disabled={!loaded || busy} onPress={() => void toggle()} /></>}
-    {!!message && <Body>{message}</Body>}
-  </Card>;
+  return <Pressable accessibilityRole="button" disabled={!available || !loaded || busy}
+    onPress={()=>void toggle()} style={{flex:1,padding:12,gap:5,borderRadius:18,backgroundColor:c.surface}}>
+    <View style={{flexDirection:'row',alignItems:'center',gap:6}}>
+      <Feather name="activity" size={17} color={c.accent}/>
+      <Text style={{color:c.ink,fontWeight:'700',fontSize:14}}>Steps today</Text>
+    </View>
+    <Text style={{color:c.ink,fontWeight:'900',fontSize:21}}>{!available?'—':enabled?count.toLocaleString():'Enable'}</Text>
+    <Text style={{color:c.muted,fontSize:12}}>{message||(!available?'No step sensor':enabled?'Tap to pause':'Tap to connect')}</Text>
+  </Pressable>;
 }

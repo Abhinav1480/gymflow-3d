@@ -1,5 +1,5 @@
-import React, { useRef, useState, useEffect } from 'react';
-import { Animated, ImageBackground, Pressable, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { ImageBackground, Pressable, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { LinearGradient } from 'expo-linear-gradient';
 import Coach from './Coach';
@@ -12,6 +12,7 @@ export type Screen =
   | 'home'
   | 'workouts'
   | 'explore'
+  | 'photo'
   | 'nutrition'
   | 'profile'
   | 'assistant'
@@ -109,118 +110,49 @@ export function Home({
             n + s.items.reduce((count, i) => count + i.records.length, 0),
           0,
         );
-  const progress = plannedSets
-    ? Math.min(100, Math.round((100 * recordedSets) / plannedSets))
-    : 0;
-  const recent = j.training.history.slice(0, 2);
-  const anim = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.timing(anim, {
-      toValue: 1,
-      duration: 450,
-      useNativeDriver: true,
-    }).start();
-  }, [anim]);
-  const name = j.profile.name.split(' ')[0];
+  const workout = active ?? r;
+  const controls = [
+    ['video','Motion tracker','form'], ['box','3D muscles','explore'], ['camera','Scan meal','photo'],
+    ['message-circle','Ask coach','assistant'], ['bar-chart-2','Progress','analytics'], ['moon','Recovery','recovery'],
+  ] as const;
   return (
     <Page>
-      <Animated.View style={{ opacity: anim, gap: 4 }}>
-        <Label>
-          {day
-            .toLocaleDateString(
-              j.language === 'हिन्दी'
-                ? 'hi-IN'
-                : j.language === 'తెలుగు'
-                  ? 'te-IN'
-                  : 'en-US',
-              { weekday: 'long', month: 'long', day: 'numeric' },
-            )
-            .toLocaleUpperCase()}
-        </Label>
-        <Title>
-          {j.language === 'English'
-            ? 'Hey, ' + name + '.'
-            : j.language === 'हिन्दी'
-              ? 'नमस्ते, ' + name
-              : 'నమస్కారం, ' + name}
-        </Title>
-      </Animated.View>
-      <ImageBackground
-        source={require('../assets/equipment.jpg')}
-        imageStyle={{ borderRadius: 22 }}
-        style={{
-          overflow: 'hidden',
-          borderRadius: 22,
-          backgroundColor: '#273122',
-        }}
-      >
-        <LinearGradient
-          colors={['rgba(16,23,13,.10)', 'rgba(14,20,12,.45)', '#10160E']}
-          style={{
-            minHeight: 238,
-            padding: 20,
-            justifyContent: 'space-between',
-            gap: 45,
-          }}
-        >
-          <View
-            style={{
-              alignSelf: 'flex-start',
-              backgroundColor: '#CAFA65',
-              paddingVertical: 5,
-              paddingHorizontal: 10,
-              borderRadius: 7,
-            }}
-          >
-            <Text
-              style={{
-                fontSize: 10,
-                fontWeight: '900',
-                letterSpacing: 1.2,
-                color: '#1A2510',
-              }}
-            >
-              {t[6].toUpperCase()}
-            </Text>
-          </View>
-          <View style={{ gap: 9 }}>
-            <Text
-              style={{
-                fontSize: 30,
-                letterSpacing: -1,
-                fontWeight: '900',
-                color: 'white',
-              }}
-            >
-              {active?.name ?? r.name}
-            </Text>
-            <Text style={{ color: '#D6E1D0', fontWeight: '600' }}>
-              {(active?.items ?? r.items).length
-                ? (active?.items ?? r.items).length +
-                  ' exercises  ·  ' +
-                  [
-                    ...new Set(
-                      (active?.items ?? r.items).map(
-                        (i) => all.find((e) => e.id === i.exerciseId)?.muscle,
-                      ),
-                    ),
-                  ]
-                    .filter(Boolean)
-                    .join(' / ')
-                : 'Sleep, easy movement and a check-in'}
-            </Text>
-            <View style={{ alignSelf: 'flex-start' }}>
-              <Button
-                title={active ? t[13] : r.items.length ? t[7] : t[8]}
-                icon={active || r.items.length ? 'play' : 'sun'}
-                onPress={quick}
-              />
-            </View>
-          </View>
+      <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
+        <Text numberOfLines={1} style={{fontSize:24,fontWeight:'900',color:c.ink,flex:1,letterSpacing:-.8}}>Hi, {j.profile.name}</Text>
+        <Text style={{color:c.muted,fontSize:13,fontWeight:'700'}}>{day.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})}</Text>
+      </View>
+      <ImageBackground source={require('../assets/equipment.jpg')} style={{overflow:'hidden',borderRadius:20}}>
+        <LinearGradient colors={['#36040df7','#220710ce','#08090a40']} start={{x:0,y:.3}} end={{x:1,y:.8}} style={{padding:17,gap:6}}>
+          <Text style={{color:'#ff8390',fontSize:11,fontWeight:'900',letterSpacing:1.5}}>{active?'IN PROGRESS':workout.items.length?'TODAY’S WORKOUT':'RECOVERY DAY'}</Text>
+          <Text style={{color:'white',fontWeight:'900',fontSize:24,letterSpacing:-.8}}>{workout.name}</Text>
+          <Text style={{color:'#eee',fontSize:13}}>{workout.items.length?workout.items.length+' exercises  ·  '+j.profile.duration+' min  ·  '+recordedSets+'/'+plannedSets+' sets':'Easy movement & recovery'}</Text>
+          <Pressable accessibilityRole="button" onPress={quick} style={{alignSelf:'flex-start',marginTop:7,flexDirection:'row',alignItems:'center',backgroundColor:'#d91c35',borderRadius:12,gap:8,paddingHorizontal:15,paddingVertical:12}}>
+            <Feather color="white" name={workout.items.length?'play':'moon'} size={16}/>
+            <Text style={{color:'white',fontWeight:'800'}}>{active?t[13]:workout.items.length?t[7]:t[8]}</Text>
+          </Pressable>
         </LinearGradient>
       </ImageBackground>
-      <Coach journal={j} save={saveCoach} go={go} />
-      <StepCounter />
+      <View style={{flexDirection:'row',gap:10}}>
+        <StepCounter/>
+        <Pressable accessibilityRole="button" onPress={()=>go('nutrition')} style={{flex:1,padding:12,gap:5,borderRadius:18,backgroundColor:c.surface}}>
+          <View style={{flexDirection:'row',alignItems:'center',gap:6}}>
+            <Feather name="coffee" size={17} color="#ff4052"/>
+            <Text style={{color:c.ink,fontWeight:'700',fontSize:14}}>Protein</Text>
+          </View>
+          <Text style={{color:c.ink,fontWeight:'900',fontSize:21}}>{w.protein==null?'—':Math.round(w.protein)+' g'}</Text>
+          <Text style={{color:c.muted,fontSize:12}}>{w.mealCount} meals · {t[11]}</Text>
+        </Pressable>
+      </View>
+      <View style={{gap:9}}>
+        {[controls.slice(0,3),controls.slice(3)].map((row,i)=><View key={i} style={{flexDirection:'row',gap:8}}>
+          {row.map(([icon,label,to],index)=><Pressable accessibilityRole="button" key={to} onPress={()=>go(to)}
+            style={({pressed})=>({flex:1,borderRadius:16,backgroundColor:c.surface,paddingVertical:13,alignItems:'center',gap:8,opacity:pressed?.65:1})}>
+            <Feather name={icon} size={23} color={(i+index)%2?c.accent:'#ff4052'}/>
+            <Text style={{textAlign:'center',fontWeight:'700',fontSize:12,color:c.ink}}>{label}</Text>
+          </Pressable>)}
+        </View>)}
+      </View>
+      <Coach journal={j} save={saveCoach} go={go}/>
       <View
         style={{
           flexDirection: 'row',
@@ -300,116 +232,7 @@ export function Home({
             : 'Recovery day'}
         </Body>
       </Card>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        {(
-          [
-            {
-              icon: 'coffee',
-              title: t[11],
-              value: w.mealCount + ' meals',
-              to: 'nutrition',
-            },
-            {
-              icon: 'moon',
-              title: t[8],
-              value: w.sleep ? w.sleep + ' h sleep' : 'Check in',
-              to: 'recovery',
-            },
-          ] as const
-        ).map((item) => (
-          <Pressable
-            key={item.to}
-            onPress={() => go(item.to)}
-            style={{
-              flex: 1,
-              backgroundColor: c.surface,
-              borderRadius: 16,
-              padding: 17,
-              gap: 7,
-            }}
-          >
-            <Feather name={item.icon} size={20} color={c.muted} />
-            <Text style={{ color: c.muted, fontSize: 12 }}>{item.title}</Text>
-            <Text style={{ fontWeight: '800', fontSize: 18, color: c.ink }}>
-              {item.value}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-      <Card>
-        <Label>TODAY’S LOG</Label>
-        <Body>
-          {done.length} sessions completed ·{' '}
-          {w.protein === undefined
-            ? 'Protein estimate incomplete'
-            : Math.round(w.protein) + ' g estimated protein'}{' '}
-          · {w.water} mL water logged
-        </Body>
-        {r.items.slice(0, 3).map((p, i) => (
-          <Text key={i} style={{ color: c.ink }}>
-            {i + 1}. {all.find((e) => e.id === p.exerciseId)?.name} · {p.sets}{' '}
-            sets
-          </Text>
-        ))}
-      </Card>
-      {plannedSets > 0 && (
-        <Card>
-          <Label>SESSION PROGRESS</Label>
-          <Text style={{ color: c.ink, fontSize: 25, fontWeight: '800' }}>
-            {progress}%
-          </Text>
-          <View
-            accessibilityRole="progressbar"
-            accessibilityValue={{ min: 0, max: 100, now: progress }}
-            style={{ height: 7, backgroundColor: c.line, borderRadius: 4 }}
-          >
-            <View
-              style={{
-                height: 7,
-                width: (progress + '%') as `${number}%`,
-                backgroundColor: c.accent,
-                borderRadius: 4,
-              }}
-            />
-          </View>
-          <Body>
-            {recordedSets} sets logged / {plannedSets} planned
-          </Body>
-        </Card>
-      )}
-      {recent.length > 0 && (
-        <Card>
-          <Label>RECENT ACTIVITY</Label>
-          {recent.map((s) => (
-            <Pressable key={s.id} onPress={() => go('analytics')}>
-              <Text style={{ color: c.ink, fontWeight: '700' }}>{s.name}</Text>
-              <Body>
-                {new Date(s.started).toLocaleDateString()} ·{' '}
-                {Math.round(s.elapsedMs / 60000)} min
-              </Body>
-            </Pressable>
-          ))}
-        </Card>
-      )}
-      <Button
-        secondary
-        title="Ask your fitness assistant"
-        icon="message-circle"
-        onPress={() => go('assistant')}
-      />
-      <Button
-        secondary
-        title="Activity history & insights"
-        icon="activity"
-        onPress={() => go('analytics')}
-      />
-      <Button
-        secondary
-        title="Achievements"
-        icon="award"
-        onPress={() => go('achievements')}
-      />
+      <Button secondary title="Achievements" icon="award" onPress={()=>go('achievements')}/>
     </Page>
   );
 }
-

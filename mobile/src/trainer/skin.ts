@@ -49,23 +49,34 @@ const skeletonVertex=[
  'precision highp float;',
  'attribute vec3 P,N,C; attribute vec4 J,W; attribute float G,D;',
  'uniform mat4 bones['+bind.length+'], camera;uniform float anatomical,tints[19];',
- 'varying mediump vec3 albedo,normal,world;varying mediump float contour;',
+ 'varying mediump vec3 albedo,normal,world;varying mediump float contour;varying mediump vec4 suit;',
  'void main(){mat4 skin=bones[int(J.x)]*W.x+bones[int(J.y)]*W.y+bones[int(J.z)]*W.z+bones[int(J.w)]*W.w;',
  'world=(skin*vec4(P,1.)).xyz;normal=normalize(mat3(skin)*N);vec3 material=C;',
- 'if(anatomical>1.5 && G<.5 && P.y<.55 && P.y>-.77 && abs(P.x)<.38)material=vec3(.55,.61,.60);',
- 'if(anatomical>.5 && G>.5){float tint=tints[int(G+.5)];vec3 surface=mix(vec3(.35,.43,.44),vec3(.74,.78,.72),.32+.68*D);',
- 'if(tint>.5)surface=mix(vec3(.20,.66,.70),vec3(.42,.93,.89),D);',
- 'if(tint>1.5)surface=mix(vec3(.53,.79,.12),vec3(.82,1.,.30),D);',
- 'if(tint>.5 || anatomical>1.5)material=surface;}albedo=material;contour=D;gl_Position=camera*vec4(world,1.);}'
+ // Bind-space fiber paths keep textile lines attached as the skeleton bends.
+ 'float side=abs(P.x);float fiber=side+.26*P.z+.09*P.y;',
+ 'if(G>0.5 && G<2.5)fiber=P.y+side*(.16+1.75*(P.y-.34));',
+ 'else if(G>2.5 && G<5.5)fiber=side+.45*P.y+1.8*(P.y-.42)*(P.y-.42)+.35*P.z;',
+ 'else if(G>5.5 && G<9.5)fiber=side-.52*P.y+.42*P.z;',
+ 'else if(G>9.5 && G<12.5)fiber=side+.46*P.y+.40*P.z;',
+ 'else if(G>12.5 && G<14.5)fiber=P.y+side*(G>13.5?.78:.13);',
+ 'float covered=step(.5,G)*step(-.76,P.y)*step(P.y,.49);',
+ 'suit=vec4(fiber,P.y,covered,D);',
+ 'if(covered>.5){float tint=tints[int(G+.5)];',
+ 'vec3 surface=mix(vec3(.105,.13,.145),vec3(.46,.49,.50),D);',
+ 'if(anatomical>.5 && tint>.5)surface=mix(vec3(.06,.36,.17),vec3(.40,.95,.50),D);',
+ 'if(anatomical>.5 && tint>1.5)surface=mix(vec3(.48,.055,.071),vec3(1.,.35,.28),D);',
+ 'material=surface;}albedo=material;contour=D;gl_Position=camera*vec4(world,1.);}'
 ].join('\n');
 const skeletonFragment=[
- 'precision mediump float; varying mediump vec3 albedo,normal,world;varying mediump float contour;uniform vec3 eye; uniform float pickId;',
+ 'precision mediump float; varying mediump vec3 albedo,normal,world;varying mediump float contour;varying mediump vec4 suit;uniform vec3 eye; uniform float pickId;',
  'void main(){if(pickId>=0.){gl_FragColor=vec4(pickId/255.,0.,0.,1.);return;}',
  'vec3 n=normalize(normal),v=normalize(eye-world),key=normalize(vec3(-.50,.88,.64)),fill=normalize(vec3(.80,.33,.24));',
  'float diffuse=.42+.48*max(dot(n,key),0.)+.16*max(dot(n,fill),0.)+.13*max(dot(n,normalize(vec3(.24,.65,-.72))),0.);',
  'float edge=pow(1.-max(0.,dot(n,v)),2.8)*(.22+.45*max(n.y,0.));',
  'float gloss=pow(max(dot(n,normalize(v+key)),0.),28.)*.10;',
- 'vec3 lit=albedo*diffuse+vec3(.25,.36,.33)*edge+vec3(gloss);gl_FragColor=vec4(lit,1.);}'
+ 'float rib=.5+.5*cos(580.*suit.x+1.3*sin(17.*suit.y));float bundles=.5+.5*cos(156.*suit.x+.65*sin(15.*suit.y));',
+ 'float textile=1.-suit.z*(.13*rib+.16*pow(bundles,5.)+.11*(1.-suit.w));',
+ 'vec3 lit=albedo*textile*diffuse+vec3(.25,.36,.33)*edge+vec3(gloss);gl_FragColor=vec4(lit,1.);}'
 ].join('\n');
 function linkSkin(){
  const program=gl.createProgram();

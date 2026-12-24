@@ -24,7 +24,7 @@ gl.viewport(0,0,w,h);const aspect=w/h,f=1/Math.tan(.51/2),projection=[f/aspect,0
 const distance=baseDistance*Math.max(1, .68/aspect)/zoom;
 const back=[sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch)],right=unit(cross([0,1,0],back)),up=cross(back,right),center=focusedGroup&&skinMatrices.length?pt(skinMatrices[landmarks[focusedGroup][0]],landmarks[focusedGroup][1]):target,eye=add(center,mul(back,distance));
 const view=[right[0],up[0],back[0],0,right[1],up[1],back[1],0,right[2],up[2],back[2],0,-dot(right,eye),-dot(up,eye),-dot(back,eye),1];
-const camera=mm(projection,view);gl.useProgram(prog);gl.uniformMatrix4fv(uVP,false,camera);if(rigPose)gl.uniform3fv(uShadows,new Float32Array([...rigPose.limbs[0].ankle,...rigPose.limbs[1].ankle,...rigPose.root.slice(12,15)]));gl.uniform1i(uPicking,pick?1:0);gl.clearColor(...(pick?[0,0,0]:[.055,.073,.079]),1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
+const camera=mm(projection,view);gl.useProgram(prog);gl.uniformMatrix4fv(uVP,false,camera);if(rigPose)gl.uniform3fv(uShadows,new Float32Array([...rigPose.limbs[0].ankle,...rigPose.limbs[1].ankle,...rigPose.root.slice(12,15)]));gl.uniform1i(uPicking,pick?1:0);gl.clearColor(...(pick?[0,0,0]:[.004,.005,.006]),1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
 let last=null;for(const [g,m,c,group] of items){if(g!==last){gl.bindBuffer(gl.ARRAY_BUFFER,g.buf);gl.vertexAttribPointer(pos,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(norm,3,gl.FLOAT,false,24,12);last=g}
 gl.uniform1i(uFloor,c===floor?1:0);gl.uniformMatrix4fv(uModel,false,m);gl.uniform3fv(uColor,pick?[(groups.indexOf(group)+1)/255,0,0]:c);gl.drawArrays(gl.TRIANGLES,0,g.count)}drawSkin(camera,eye,pick)}
 let quality=1.5,slow=0;

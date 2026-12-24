@@ -54,13 +54,8 @@ export default function Coach({journal,save,go}:{
   }
   return <>
     <Card>
-      <Label>DAILY COACH · {level.toUpperCase()}</Label>
-      <Text style={{fontSize:23,fontWeight:'800',color:colors.ink}}>
-        {active?'Pick up where you left off':done?'Session logged':recovery?'Make room for recovery':minutes+' min · '+routine.name}
-      </Text>
-      <Body>{active&&move?move.name+' · '+move.cue:limitations?'Follow the movement advice you received from your clinician.':recovery?
-        'Take an easy walk if comfortable. Check in on soreness and sleep before your next workout.':
-        'Start with 5 minutes of easy movement. Practise each exercise slowly, rest between sets and finish with an easy cool-down. Stop if anything hurts.'}</Body>
+      <Label>{level.toUpperCase()} · DAILY PLAN</Label>
+      {recovery&&<Body>{done?'Session logged. Take time to recover.':'Rest day · Check in on sleep and soreness.'}</Body>}
       {!recovery&&routine.items.map((item,i)=>{
         const e=all.find(x=>x.id===item.exerciseId);
         return <View key={i} style={{flexDirection:'row',alignItems:'center',gap:8}}>
@@ -82,9 +77,9 @@ export default function Coach({journal,save,go}:{
       </>}
     </Card>
     <Card>
-      <Label>FOOD COACH</Label>
-      <Body>{profile.diet==='Vegan'?'Try tofu, beans or lentils with grains and vegetables.':'Try dal with rice, vegetables and a side of curd or tofu.'} Eat regularly and include foods you enjoy.</Body>
-      <Button title={food?'Hide protein guide':'Explore my protein needs'} onPress={()=>showFood(!food)}/>
+      {food&&<>
+      <Body>{profile.diet==='Vegan'?'Try tofu, beans or lentils with grains and vegetables.':'Try dal with rice, vegetables and a side of curd or tofu.'} Eat regularly and include foods you enjoy.</Body></>}
+      <Button title={food?'Hide protein guide':'Protein guide'} onPress={()=>showFood(!food)}/>
       {food&&<>
         <Body>Optional daily reference for healthy people. Training and growth can change individual needs. Your weight here stays on this screen.</Body>
         {options.length>1&&<Choices options={options} selected={[age]} toggle={chooseAge}/>}

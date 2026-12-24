@@ -45,6 +45,7 @@ function TrainerPanel({exercise,compact=false,explorer=false,onMuscleSelect}:Pro
   const [library,setLibrary]=useState(false);
   const matches=useMemo(()=>library?routines.filter(r=>(r[1]+' '+tr(r[1])+' '+tr(r[2])).toLowerCase().includes(query.trim().toLowerCase())):[],[library,query,locale]);
   const [muscle,setMuscle]=useState('');
+  const [cameraTools,setCameraTools]=useState(false);
   const [overlay,setOverlay]=useState(true);
   const [playing,setPlaying]=useState(!body);
   const [loop,setLoop]=useState(true);
@@ -57,7 +58,7 @@ function TrainerPanel({exercise,compact=false,explorer=false,onMuscleSelect}:Pro
   const config=useMemo(()=>({id:body?'map':chosen,primary:body?'':selected?.[2]||'',secondary:body?'':selected?.[3]||'',
     primaryRegions:body?[]:regionsFor(chosen,selected?.[2]||''),secondaryRegions:body?[]:regionsFor(chosen,selected?.[3]||''),explorer:body}),[body,chosen,selected]);
   const related=useMemo(()=>muscle?routines.filter(r=>{const e=catalogById.get(r[0]);return e&&matchesMuscle(e,muscle)}):[],[muscle]);
-  const source=useMemo(()=>({html:'<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/><style>*{margin:0}html,body,canvas{width:100%;height:100%;overflow:hidden;background:#131719}canvas{display:block;touch-action:none}</style></head><body><canvas aria-label="Articulated 3D human"></canvas><script>try{const cfg='+JSON.stringify(config)+';'+stage+controls+'}catch(e){window.ReactNativeWebView.postMessage(JSON.stringify({type:"error",value:"3D rendering is unavailable on this device."}))}</script></body></html>'}),[]);
+  const source=useMemo(()=>({html:'<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/><style>*{margin:0}html,body,canvas{width:100%;height:100%;overflow:hidden;background:#030405}canvas{display:block;touch-action:none}</style></head><body><canvas aria-label="Articulated 3D human"></canvas><script>try{const cfg='+JSON.stringify(config)+';'+stage+controls+'}catch(e){window.ReactNativeWebView.postMessage(JSON.stringify({type:"error",value:"3D rendering is unavailable on this device."}))}</script></body></html>'}),[]);
   const command=(key:string,value:unknown=null)=>web.current?.injectJavaScript('window.command && window.command('+JSON.stringify(key)+','+JSON.stringify(value)+');true;');
   useEffect(()=>{command('scene',config)},[config]);
   const seek=(value:number)=>{cursor.current=value;setPhase(value);setPlaying(false);command('seek',value)};
@@ -84,18 +85,18 @@ function TrainerPanel({exercise,compact=false,explorer=false,onMuscleSelect}:Pro
     </View>}
     <View style={[s.stage,{height:compact?238:330},full&&{height:Math.max(300,screenHeight*.64)}]}>
       {error?<View style={s.error}><Text style={s.note}>{tr(error)}</Text><Button text="Reload viewer" onPress={()=>{setError('');reload(rev+1)}}/></View>:
-      <WebView key={rev} ref={web} source={source} style={{backgroundColor:'#131719'}} originWhitelist={['*']}
+      <WebView key={rev} ref={web} source={source} style={{backgroundColor:'#030405'}} originWhitelist={['*']}
         allowFileAccess={false} allowFileAccessFromFileURLs={false} allowUniversalAccessFromFileURLs={false}
         onShouldStartLoadWithRequest={request=>request.url==='about:blank'||request.url.startsWith('data:text/html')}
         androidLayerType="hardware" javaScriptEnabled domStorageEnabled={false} scrollEnabled={false}
         onError={()=>setError('The 3D viewer could not start.')} onMessage={receive}/>}
     </View>
     <Text style={s.note}>{tr('Drag to rotate · Pinch to zoom · Pan with two fingers')}</Text>
-    <View style={s.row}>{['Front','Side','Rear','Reset'].map(x=><Button key={x} text={x} onPress={()=>command('camera',x.toLowerCase())}/>)}
+    <View style={s.row}><Button text="Camera" active={cameraTools} onPress={()=>setCameraTools(!cameraTools)}/>{cameraTools&&['Front','Side','Rear','Reset'].map(x=><Button key={x} text={x} onPress={()=>command('camera',x.toLowerCase())}/>)}
       <Button text="Muscles" active={overlay} onPress={()=>{command('overlay',!overlay);setOverlay(!overlay)}}/></View>
-    <View style={s.row}><Button text="−" label="Zoom out" onPress={()=>command('zoom',.85)}/><Button text="+" label="Zoom in" onPress={()=>command('zoom',1.18)}/>
+    {cameraTools&&<View style={s.row}><Button text="−" label="Zoom out" onPress={()=>command('zoom',.85)}/><Button text="+" label="Zoom in" onPress={()=>command('zoom',1.18)}/>
       {muscle&&<Button text="Focus" onPress={()=>command('focus',muscle)}/>}
-      <Button text="Pan" active={panMode} onPress={()=>{command('panMode',!panMode);setPanMode(!panMode)}}/></View>
+      <Button text="Pan" active={panMode} onPress={()=>{command('panMode',!panMode);setPanMode(!panMode)}}/></View>}
     {!body&&selected&&<>
       <View accessibilityRole="adjustable" accessibilityLabel={tr('Animation position')}
         accessibilityValue={{min:0,max:100,now:Math.round(phase*100)}} accessibilityActions={[{name:'increment'},{name:'decrement'}]}
@@ -111,7 +112,7 @@ function TrainerPanel({exercise,compact=false,explorer=false,onMuscleSelect}:Pro
         <Button text="Replay" onPress={()=>{command('replay');setPlaying(true)}}/><Button text="Loop" active={loop} onPress={()=>{command('loop',!loop);setLoop(!loop)}}/>
         <Button text={speed+'×'} onPress={()=>{const v=speed===1?.5:speed===.5?.75:speed===.75?1.5:1;command('speed',v);setSpeed(v)}}/></View>
       <View style={s.row}>{[0,.5,1].map((t,i)=><Button key={i} text={(i+1)+' · '+tr(selected[4+i])} onPress={()=>seek(t)}/>)}</View>
-      {overlay&&<Text style={s.note}><Text style={{color:theme.lime}}>{tr('Primary')} · {tr(selected[2])}</Text>{selected[3] ? <Text style={{color:'#64DDDF'}}>{'   '}{tr('Secondary')} · {tr(selected[3])}</Text>:null}</Text>}
+      {overlay&&<Text style={s.note}><Text style={{color:'#FF796E'}}>{tr('Primary')} · {tr(selected[2])}</Text>{selected[3] ? <Text style={{color:'#79ED99'}}>{'   '}{tr('Secondary')} · {tr(selected[3])}</Text>:null}</Text>}
     </>}
     {body&&<><Text style={s.note}>{tr('Tap a muscle on the model or choose a group below.')}</Text><View style={s.row}>{muscles.map(m=><Button key={m} text={m} active={m===muscle} onPress={()=>selectMuscle(m)}/>)}</View></>}
     {!!muscle&&<View style={{gap:8}}>
@@ -126,7 +127,7 @@ function TrainerPanel({exercise,compact=false,explorer=false,onMuscleSelect}:Pro
 const s=StyleSheet.create({
   panel:{backgroundColor:theme.ink,borderRadius:20,borderColor:theme.edge,borderWidth:1,padding:14,gap:11},
   heading:{flexDirection:'row',alignItems:'center',gap:8},kicker:{color:theme.lime,fontWeight:'700',fontSize:10,letterSpacing:1.7},
-  title:{color:theme.text,fontSize:23,fontWeight:'700',marginTop:4},stage:{overflow:'hidden',borderRadius:12,backgroundColor:'#131719'},
+  title:{color:theme.text,fontSize:23,fontWeight:'700',marginTop:4},stage:{overflow:'hidden',borderRadius:12,backgroundColor:'#030405'},
   note:{color:theme.muted,fontSize:13,lineHeight:19},row:{flexDirection:'row',flexWrap:'wrap',gap:6},
   button:{borderWidth:1,borderColor:theme.edge,borderRadius:12,paddingHorizontal:11,minHeight:44,maxWidth:'100%',justifyContent:'center'},
   active:{borderColor:'#789947',backgroundColor:'#242D1F'},buttonText:{color:theme.text,fontSize:13,fontWeight:'600'},

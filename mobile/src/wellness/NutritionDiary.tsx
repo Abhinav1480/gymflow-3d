@@ -43,7 +43,7 @@ type Mode =
   | 'photo'
   | 'portion'
   | 'meal';
-type Props = { value: WellnessState; onChange: (v: WellnessState) => void };
+type Props = { value: WellnessState; onChange: (v: WellnessState) => void; startPhoto?: boolean };
 export function DateNav({
   day,
   setDay,
@@ -70,10 +70,10 @@ export function DateNav({
     </Row>
   );
 }
-export function NutritionDiary({ value, onChange }: Props) {
+export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
   const tr=useTranslate();
   const [date, setDate] = useState(localDate),
-    [mode, setMode] = useState<Mode>('diary'),
+    [mode, setMode] = useState<Mode>(startPhoto ? 'photo' : 'diary'),
     [meal, setMeal] = useState<Meal>('Breakfast');
   const [selected, setSelected] = useState<Food>(),
     [grams, setGrams] = useState('100'),
@@ -86,7 +86,7 @@ export function NutritionDiary({ value, onChange }: Props) {
     [yieldWeight, setYieldWeight] = useState('');
   const [code, setCode] = useState(''),
     [busy, setBusy] = useState(false),
-    [camera, setCamera] = useState(false),
+    [camera, setCamera] = useState(startPhoto && !!vision),
     [ready, setReady] = useState(false);
   const [permission, ask] = useCameraPermissions(),
     ref = useRef<CameraView>(null),
@@ -294,6 +294,11 @@ export function NutritionDiary({ value, onChange }: Props) {
       {mode === 'diary' && (
         <>
           <DateNav day={date} setDay={setDate} />
+          <Button active title="Identify from photo" onPress={() => {
+            setHints([]);
+            change('photo');
+            setCamera(!!vision && !!permission?.granted);
+          }} />
           <Card>
             <T kind="label">DAILY SUMMARY</T>
             <T kind="title">
@@ -693,7 +698,7 @@ export function NutritionDiary({ value, onChange }: Props) {
           {camera && permission?.granted && (
             <CameraView
               ref={ref}
-              style={{ height: 260 }}
+              style={{ height: 230, borderWidth: 2, borderColor: '#61dc95', borderRadius: 12, overflow: 'hidden', backgroundColor: '#101712' }}
               facing="back"
               onCameraReady={() => setReady(true)}
               onMountError={(e) => {
@@ -710,14 +715,14 @@ export function NutritionDiary({ value, onChange }: Props) {
               }
             />
           )}
-          {!camera && (
+          {(!camera || !permission?.granted) && (
             <Button
               disabled={busy}
               title="Open camera"
               onPress={enableCamera}
             />
           )}
-          {mode === 'photo' && camera && (
+          {mode === 'photo' && camera && permission?.granted && (
             <Button
               disabled={busy || !ready}
               title={busy ? 'Identifying…' : 'Identify this food'}

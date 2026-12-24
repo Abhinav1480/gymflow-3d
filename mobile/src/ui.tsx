@@ -11,13 +11,13 @@ import {
 } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 export const dark = {
-  bg: '#101310',
-  surface: '#1B201C',
-  line: '#343B34',
-  ink: '#F1F5ED',
-  muted: '#AFB7AB',
-  accent: '#CBFA63',
-  accentInk: '#152109',
+  bg: '#070809',
+  surface: '#141619',
+  line: '#2B2D31',
+  ink: '#FAFAFB',
+  muted: '#A7ABB4',
+  accent: '#32E58B',
+  accentInk: '#061D10',
 };
 export const bright = {
   bg: '#F5F7EF',
@@ -25,8 +25,8 @@ export const bright = {
   line: '#CAD0C4',
   ink: '#162016',
   muted: '#536052',
-  accent: '#CBFA63',
-  accentInk: '#152109',
+  accent: '#32E58B',
+  accentInk: '#061D10',
 };
 export const Theme = createContext(dark);
 export const usePalette = () => useContext(Theme);

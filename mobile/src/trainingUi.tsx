@@ -23,13 +23,13 @@ export function useColors() {
         chip: '#e6efd7',
       }
     : {
-        bg: '#10120f',
-        panel: '#1b1e19',
+        bg: '#070809',
+        panel: '#141619',
         text: '#f5f7f1',
-        dim: '#aeb6a8',
-        line: '#363c32',
-        accent: '#c6f36b',
-        chip: '#303a26',
+        dim: '#a7abb4',
+        line: '#2b2d31',
+        accent: '#32e58b',
+        chip: '#113829',
       };
 }
 export function T({

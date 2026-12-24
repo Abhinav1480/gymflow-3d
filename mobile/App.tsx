@@ -368,7 +368,7 @@ function Root() {
   };
   const tab = tabs.includes(screen as (typeof tabs)[number])
     ? screen
-    : ['session', 'analytics', 'assistant'].includes(screen)
+    : screen === 'photo' ? 'nutrition' : screen === 'form' ? 'home' : ['session', 'analytics', 'assistant'].includes(screen)
       ? 'workouts'
       : 'profile';
   return (
@@ -415,7 +415,7 @@ function Root() {
                 <View
                   style={{
                     paddingHorizontal: 19,
-                    paddingVertical: 9,
+                    paddingVertical: 5,
                     flexDirection: 'row',
                     alignItems: 'center',
                     justifyContent: 'space-between',
@@ -434,7 +434,7 @@ function Root() {
                   >
                     <Image
                       source={require('./assets/icon.png')}
-                      style={{ width: 34, height: 34, borderRadius: 9 }}
+                      style={{ width: 29, height: 29, borderRadius: 8, tintColor: undefined }}
                     />
                     <Text
                       style={{
@@ -449,7 +449,7 @@ function Root() {
                       <Text
                         style={{
                           fontSize: 12,
-                          color: journal.light ? '#4D681A' : c.accent,
+                          color: journal.light ? '#bc162e' : '#ff4254',
                         }}
                       >
                         3D
@@ -470,8 +470,7 @@ function Root() {
                     <Home saveCoach={persist} j={journal} go={go} quick={quick} />
                   ) : screen === 'explore' ? (
                     <Page>
-                      <Label>MOVEMENT LAB</Label>
-                      <Title>3D Explore</Title>
+
                       <Trainer
                         exercise={demo}
                         explorer={!demo}
@@ -507,11 +506,11 @@ function Root() {
                     <FormAssistant light={journal.light} />
                   ) : screen === 'achievements' ? (
                     <Achievements j={journal} />
-                  ) : screen === 'nutrition' ||
+                  ) : screen === 'photo' || screen === 'nutrition' ||
                     screen === 'reminders' ||
                     screen === 'recovery' ? (
                     <Wellness
-                      section={screen}
+                      key={screen} startPhoto={screen === 'photo'} section={screen === 'photo' ? 'nutrition' : screen}
                       light={journal.light}
                       workoutDays={journal.training.week.flatMap((r, i) =>
                         r.items.length ? [i] : [],
