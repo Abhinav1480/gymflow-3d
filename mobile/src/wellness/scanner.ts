@@ -138,7 +138,10 @@ export function suggestions(labels: { name: string; confidence: number }[]) {
   >();
   for (const l of labels)
     for (const [regex, ids] of rules)
-      if (regex.test(l.name))
+      if (
+        regex.test(l.name) &&
+        (!/fruit|legume|beans?/i.test(l.name) || l.confidence >= 0.7)
+      )
         for (const id of ids)
           if ((byId.get(id)?.confidence ?? -1) < l.confidence)
             byId.set(id, { id, label: l.name, confidence: l.confidence });

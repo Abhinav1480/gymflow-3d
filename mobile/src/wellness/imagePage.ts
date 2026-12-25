@@ -5,7 +5,13 @@ export function imagePage(label: boolean) {
 Choose from gallery<input aria-label="Choose from gallery" type=file accept="image/*">
 <script>
 const send=o=>ReactNativeWebView.postMessage(JSON.stringify(o)), picker=document.querySelector('input');
-picker.onchange=()=>{if(picker.files.length)processPhoto(URL.createObjectURL(picker.files[0]))};
+picker.onchange=async()=>{
+ const file=picker.files[0];if(!file)return;
+ const reader=new FileReader();
+ reader.onerror=()=>send({error:'Cannot open this photo. Choose a local JPEG or PNG.'});
+ reader.onload=()=>processPhoto(reader.result);
+ reader.readAsDataURL(file);
+};
 const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function unpack(s){return new Uint8Array(await new Response(new Blob([bytes(s)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())}
 async function read(jpg){

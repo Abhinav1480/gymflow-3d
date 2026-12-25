@@ -250,7 +250,7 @@ export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
           <DateNav day={date} setDay={setDate} />
           <Button
             active
-            title="Scan food � Photo / Barcode / Label"
+            title="Scan food · Photo / Barcode / Label"
             onPress={() => change('photo')}
           />
           {value.entries.some((e) => e.food.scanNote) && (
@@ -447,12 +447,12 @@ export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
               <>
                 <T>{selected.scanNote}</T>
                 <T>
-                  Estimates per 100 {selected.unit ?? 'g'} � Check the package
+                  Estimates per 100 {selected.unit ?? 'g'} · Check the package
                 </T>
                 {nutrients.map((k) =>
                   selected.per100[k] !== undefined ? (
                     <T key={k}>
-                      {nutrientLabel[k]} � {format(selected.per100[k]!)}{' '}
+                      {nutrientLabel[k]} · {format(selected.per100[k]!)}{' '}
                       {nutrientUnits[k]}
                     </T>
                   ) : null,
@@ -471,15 +471,15 @@ export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
               </>
             )}
             {!!selected.serving && (
-              <T>Reference serving � {selected.serving}</T>
+              <T>Reference serving · {selected.serving}</T>
             )}
             {!!selected.ingredientText && (
-              <T>Ingredients � {selected.ingredientText}</T>
+              <T>Ingredients · {selected.ingredientText}</T>
             )}
             {!!selected.allergens && (
-              <T>Declared allergens � {selected.allergens}</T>
+              <T>Declared allergens · {selected.allergens}</T>
             )}
-            {queue.length > 0 && <T>Next � {queue[0].name}</T>}
+            {queue.length > 0 && <T>Next · {queue[0].name}</T>}
             {!!selected.url && (
               <Button
                 title="View nutrition source"

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   Animated,
   Image,
   Linking,
@@ -40,7 +41,11 @@ export function FoodScanner(props: Props) {
   const [mode, setMode] = useState(props.initial),
     [attempt, retry] = useState(0);
   return (
-    <Modal onRequestClose={props.back} animationType="slide">
+    <Modal
+      statusBarTranslucent={false}
+      onRequestClose={props.back}
+      animationType="slide"
+    >
       <ThemeContext.Provider value={false}>
         <SafeAreaView style={{ flex: 1, backgroundColor: '#080c0a' }}>
           <Session
@@ -65,9 +70,15 @@ function Session({
   choose,
   reset,
 }: Props & { reset: (m: Mode) => void }) {
-  const [permission, ask] = useCameraPermissions(),
+  const [permission, ask, refresh] = useCameraPermissions(),
     cam = useRef<CameraView>(null),
     web = useRef<WebView>(null);
+  useEffect(() => {
+    const change = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refresh().catch(() => {});
+    });
+    return () => change.remove();
+  }, [refresh]);
   const [ready, setReady] = useState(false),
     [loaded, setLoaded] = useState(false),
     [torch, flash] = useState(false);
@@ -223,9 +234,9 @@ function Session({
               ...f,
               scanNote:
                 l.name +
-                ' � ' +
+                ' · ' +
                 Math.round(l.confidence * 100) +
-                '% category only � verify product',
+                '% category only · verify product',
             });
         }
         setRaw(
@@ -233,6 +244,9 @@ function Session({
             ...new Set(
               labels
                 .sort((a, b) => b.confidence - a.confidence)
+                .filter(
+                  (l, i, a) => a.findIndex((v) => v.name === l.name) === i,
+                )
                 .map(
                   (l) => l.name + ' ' + Math.round(l.confidence * 100) + '%',
                 ),
@@ -248,6 +262,16 @@ function Session({
     } catch (e) {
       problem(e);
     }
+  }
+  function toggle(f: Food) {
+    pick((items) =>
+      items.some((p) => p.id === f.id)
+        ? items.filter((p) => p.id !== f.id)
+        : [
+            ...items,
+            { ...f, scanNote: f.scanNote || 'Photo - manually identified' },
+          ],
+    );
   }
   const actions = (
     <Row>
@@ -283,6 +307,34 @@ function Session({
               value={query}
               onChangeText={type}
             />
+            {!query && (
+              <>
+                <T kind="dim">Add by hand</T>
+                <Row>
+                  {Object.entries({
+                    '168935': 'Rice',
+                    '172421': 'Dal',
+                    '171844': 'Roti',
+                    '171284': 'Curd',
+                    '171477': 'Chicken',
+                    '173424': 'Egg',
+                    idli: 'Idli',
+                    dosa: 'Dosa',
+                    sambar: 'Sambar',
+                  }).map(([id, title]) => {
+                    const food = foods.find((f) => f.id === id);
+                    return food ? (
+                      <Button
+                        key={id}
+                        title={title}
+                        active={picked.some((p) => p.id === id)}
+                        onPress={() => toggle(food)}
+                      />
+                    ) : null;
+                  })}
+                </Row>
+              </>
+            )}
             {Array.from(
               new Map(
                 [
@@ -304,20 +356,7 @@ function Session({
                   <Button
                     active={active}
                     title={(active ? '✓ ' : '') + f.name}
-                    onPress={() =>
-                      pick(
-                        active
-                          ? picked.filter((p) => p.id !== f.id)
-                          : [
-                              ...picked,
-                              {
-                                ...f,
-                                scanNote:
-                                  f.scanNote || 'Photo · manually identified',
-                              },
-                            ],
-                      )
-                    }
+                    onPress={() => toggle(f)}
                   />
                   {!!f.scanNote && <T kind="dim">{f.scanNote}</T>}
                 </View>
