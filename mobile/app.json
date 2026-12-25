@@ -3,17 +3,18 @@
     "name": "GYMFLOW 3D",
     "slug": "gymflow-3d",
     "scheme": "gymflow",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "app.gymflow.training",
-      "versionCode": 3,
+      "versionCode": 4,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/foreground.png",
-        "backgroundColor": "#151A14"
+        "backgroundColor": "#080A0D",
+        "monochromeImage": "./assets/monochrome.png"
       },
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
@@ -26,13 +27,14 @@
     "ios": {
       "bundleIdentifier": "app.gymflow.training",
       "supportsTablet": true,
-      "buildNumber": "3",
+      "buildNumber": "4",
       "entitlements": {
         "com.apple.developer.healthkit": true
       },
       "infoPlist": {
         "NSHealthUpdateUsageDescription": "Add only the finished workouts you choose to Apple Health."
-      }
+      },
+      "icon": "./assets/icon.png"
     },
     "plugins": [
       [
@@ -53,9 +55,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#151A14",
-          "image": "./assets/foreground.png",
-          "imageWidth": 180
+          "backgroundColor": "#080A0D",
+          "image": "./assets/splash.png",
+          "imageWidth": 176
         }
       ],
       "./plugins/withAndroidBuild",
