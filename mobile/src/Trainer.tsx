@@ -1,6 +1,9 @@
+import {SafeAreaView} from 'react-native-safe-area-context';
+import Feather from '@expo/vector-icons/Feather';
+import * as Haptics from 'expo-haptics';
 import {useLocale,useTranslate} from './language';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View} from 'react-native';
+import {Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View} from 'react-native';
 import {WebView, WebViewMessageEvent} from 'react-native-webview';
 import {pickableRegions,regionFamilies} from './trainer/regions';
 import {matchesMuscle} from './catalogDetails';
@@ -54,7 +57,9 @@ function TrainerPanel({exercise,compact=false,explorer=false,onMuscleSelect}:Pro
   const [library,setLibrary]=useState(false);
   const matches=useMemo(()=>library?routines.filter(r=>(r[1]+' '+tr(r[1])+' '+tr(r[2])).toLowerCase().includes(query.trim().toLowerCase())):[],[library,query,locale]);
   const [gear,setGear]=useState(''),[indexOpen,indexTo]=useState(false);
-  const [muscle,setMuscle]=useState('');
+  const [muscle,setMuscle]=useState(explorer&&!exercise?'Chest':'');
+  const [sheet,showSheet]=useState(false),[angle,view]=useState('front');
+  function camera(key:string){view(key==='reset'?'front':key);command('camera',key);void Haptics.selectionAsync().catch(()=>{})}
   const [cameraTools,setCameraTools]=useState(false);
   const [overlay,setOverlay]=useState(true);
   const [playing,setPlaying]=useState(!body);
@@ -71,19 +76,71 @@ function TrainerPanel({exercise,compact=false,explorer=false,onMuscleSelect}:Pro
   const related=useMemo(()=>muscle?routines.filter(r=>{const e=catalogById.get(r[0]);return e&&matchesMuscle(e,muscle)}):[],[muscle]);
   const source=useMemo(()=>({html:'<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/><style>*{margin:0}html,body,canvas{width:100%;height:100%;overflow:hidden;background:#030405}canvas{display:block;touch-action:none}</style></head><body><canvas aria-label="Articulated 3D human"></canvas><script>try{const cfg='+JSON.stringify(config)+';'+(require('./trainer/stage') as typeof import('./trainer/stage')).stage+controls+'}catch(e){window.ReactNativeWebView.postMessage(JSON.stringify({type:"error",value:"3D rendering is unavailable on this device."}))}</script></body></html>'}),[]);
   const command=(key:string,value:unknown=null)=>web.current?.injectJavaScript('window.command && window.command('+JSON.stringify(key)+','+JSON.stringify(value)+');true;');
-  useEffect(()=>{command('scene',config)},[config]);
+  useEffect(()=>{command('scene',config);if(body&&muscle)command('select',muscle)},[config]);
   const seek=(value:number)=>{cursor.current=value;setPhase(value);setPlaying(false);command('seek',value)};
-  const selectMuscle=(name:string)=>{setGear('');indexTo(false);setMuscle(name);setOverlay(true);command('select',name);command('focus',name)};
+  const selectMuscle=(name:string)=>{setGear('');indexTo(false);showSheet(!body);view('');void Haptics.selectionAsync().catch(()=>{});setMuscle(name);setOverlay(true);command('select',name);command('focus',name)};
   const receive=(e:WebViewMessageEvent)=>{
     let m:{type:string;value:unknown};try{m=JSON.parse(e.nativeEvent.data)}catch{return}
     if(m.type==='phase'&&typeof m.value==='number'){cursor.current=m.value;setPhase(m.value)}
     if(m.type==='playing')setPlaying(Boolean(m.value));
     if(m.type==='muscle'&&muscles.includes(String(m.value)))selectMuscle(String(m.value));
     if(m.type==='error')setError(String(m.value));
-    if(m.type==='ready'){setPending(false);command('scene',config);command('panMode',panMode);command('seek',cursor.current);command('speed',speed);command('loop',loop);command('overlay',overlay);if(muscle)command('select',muscle);command('play',playing)}
+    if(m.type==='ready'){setPending(false);command('scene',config);command('panMode',panMode);command('seek',cursor.current);command('speed',speed);command('loop',loop);command('overlay',overlay);if(muscle&&overlay)command('select',muscle);if(body&&angle==='')command('focus',muscle);else if(body&&angle!=='front')command('camera',angle);command('play',playing)}
   };
-  const change=(id:string,map:boolean)=>{setChosen(id);setBody(map);setPlaying(!map);setOverlay(true);cursor.current=0;setPhase(0);setMuscle('');setLibrary(false);setError('')};
+  const change=(id:string,map:boolean)=>{view('front');setChosen(id);setBody(map);setPlaying(!map);setOverlay(true);cursor.current=0;setPhase(0);setMuscle(map?'Chest':'');showSheet(false);setLibrary(false);setError('')};
   if(!selected&&!body)return <View style={s.panel}><Text style={s.title}>{tr('Movement guide')}</Text><Text style={s.note}>{tr('A 3D demonstration is unavailable for this exercise.')}</Text></View>;
+  const viewer=(full:boolean)=>(    <View style={body?{flex:1,overflow:'hidden'}:[s.stage,{height:compact?288:body?Math.min(510,screenHeight*.55):360},full&&{height:Math.max(300,screenHeight*.64)}]}>
+      {error?<View style={s.error}><Text style={s.note}>{tr(error)}</Text><Button text="Reload viewer" onPress={()=>{setError('');reload(rev+1)}}/></View>:
+      <WebView key={rev} ref={web} source={source} style={{backgroundColor:'#030405'}} originWhitelist={['*']}
+        allowFileAccess={false} allowFileAccessFromFileURLs={false} allowUniversalAccessFromFileURLs={false}
+        onShouldStartLoadWithRequest={request=>request.url==='about:blank'||request.url.startsWith('data:text/html')}
+        androidLayerType="hardware" javaScriptEnabled domStorageEnabled={false} scrollEnabled={false}
+        onError={()=>setError('The 3D viewer could not start.')} onMessage={receive}/>}
+      {pending&&!error&&<View pointerEvents="none" style={[StyleSheet.absoluteFill,{justifyContent:'center',alignItems:'center',backgroundColor:'#141618',gap:14}]}><View style={{height:52,width:52,borderRadius:26,backgroundColor:'#343638'}}/><View style={{height:120,width:90,backgroundColor:'#282a2c',borderRadius:29}}/><Text style={s.note}>Preparing 3D view…</Text></View>}
+    </View>
+);
+  const sheets=<>{body&&<><Modal transparent visible={indexOpen} animationType="slide" onRequestClose={()=>indexTo(false)}><View style={{flex:1,justifyContent:'flex-end'}}><Pressable style={{flex:1}} onPress={()=>indexTo(false)}/><ScrollView style={{maxHeight:screenHeight*.62,backgroundColor:theme.ink,borderRadius:24}} contentContainerStyle={{padding:22,gap:10}}><Text style={s.title}>Muscle index</Text>{muscles.map(m=><Button key={m} text={m} onPress={()=>selectMuscle(m)}/>)}</ScrollView></View></Modal></>}
+    <Modal transparent visible={sheet&&!!muscle} animationType="slide" onRequestClose={()=>showSheet(false)}>
+      <View style={{flex:1,justifyContent:'flex-end'}}>
+        <Pressable accessibilityLabel="Dismiss" style={{flex:1}} onPress={()=>showSheet(false)}/>
+        <View style={{backgroundColor:'#191b1c',padding:20,gap:12,borderTopLeftRadius:26,borderTopRightRadius:26,maxHeight:screenHeight*.47}}>
+          <View style={s.heading}><Text style={[s.title,{flex:1}]}>{tr(muscle)}</Text><Button text="Close" onPress={()=>showSheet(false)}/></View>
+          <Text style={s.note}>{functions[muscle]}</Text>
+          <ScrollView horizontal style={{flexGrow:0,minHeight:46}} contentContainerStyle={{gap:6}}>{['',...new Set(related.flatMap(r=>catalogById.get(r[0])?.equipment??[]))].map(g=><Button key={g} text={g||'All equipment'} active={gear===g} onPress={()=>setGear(g)}/>)}</ScrollView>
+          <ScrollView contentContainerStyle={{gap:8,paddingBottom:22}}>
+          {related.filter(r=>!gear||catalogById.get(r[0])?.equipment.includes(gear)).map(r=><Button key={r[0]} text={'▷  '+tr(r[1])} onPress={()=>change(r[0],false)}/>)}
+          {!related.length&&<Text style={s.note}>No demonstrations available</Text>}
+          {onMuscleSelect&&<Button text="Exercise library" onPress={()=>{setMuscle('');onMuscleSelect(muscle)}}/>}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+</>;
+  const atlas=(full:boolean)=><View style={{flex:1,backgroundColor:'#06070b'}}>
+    <View style={{flexDirection:'row',paddingHorizontal:12,alignItems:'center',gap:12,height:48}}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Muscle index" onPress={()=>indexTo(true)} style={s.tool}><Feather name="layers" color={theme.lime} size={21}/></Pressable>
+      <Text style={{flex:1,color:theme.text,fontSize:21,fontWeight:'700',letterSpacing:-.6}}>{tr('Muscle explorer')}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Reset camera" style={s.tool} onPress={()=>camera('reset')}><Feather name="rotate-ccw" color={theme.muted} size={18}/></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={full?'Exit fullscreen':'Fullscreen'} style={s.tool} onPress={()=>setFullscreen(!full)}><Feather name={full?'minimize':'maximize'} color="white" size={18}/></Pressable>
+    </View>
+    {viewer(full)}
+    <View style={{flexDirection:'row',justifyContent:'center',gap:18,paddingVertical:5}}>
+    {['front','side','rear'].map((key,i)=><Pressable key={key} accessibilityRole="button" accessibilityState={{selected:key===angle}} onPress={()=>camera(key)} style={{minWidth:62,minHeight:48,alignItems:'center',justifyContent:'center',gap:4}}>
+      <Feather name="camera" size={19} color={key===angle?theme.lime:theme.muted}/><Text style={{color:key===angle?theme.lime:theme.text,fontSize:12,fontWeight:'600'}}>{tr(['Front','Side','Back'][i])}</Text>
+    </Pressable>)}
+    <Pressable style={s.tool} accessibilityLabel="Toggle anatomy" onPress={()=>{if(!overlay&&muscle)command('select',muscle);command('overlay',!overlay);setOverlay(!overlay)}}><Feather name="eye" size={18} color={overlay?theme.lime:theme.muted}/></Pressable>
+    </View>
+    <View style={{marginHorizontal:12,marginBottom:8,padding:12,flexDirection:'row',alignItems:'center',gap:9,borderRadius:22,backgroundColor:'#15171d',borderWidth:1,borderColor:'#30343c'}}>
+      <Pressable style={{flex:1,gap:4}} onPress={()=>indexTo(true)} accessibilityRole="button">
+        <Text style={{color:theme.text,fontSize:17,fontWeight:'700'}}>{tr(muscle)}  ⌄</Text>
+        <Text style={{color:theme.muted,fontSize:12,lineHeight:16}}>{functions[muscle]}</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" style={({pressed})=>({backgroundColor:theme.lime,borderRadius:28,paddingHorizontal:14,minHeight:44,alignItems:'center',justifyContent:'center',opacity:pressed?.7:1})} onPress={()=>showSheet(true)}>
+        <Text style={{fontSize:13,fontWeight:'800',color:'#101308'}}>Explore exercises ›</Text>
+      </Pressable>
+    </View>
+    {sheets}
+  </View>;
   const panel=(full:boolean)=><View style={[s.panel,full&&{flex:1,borderRadius:0}]}>
     <View style={s.heading}><View style={{flex:1}}><Text style={s.kicker}>{tr(body?'ANATOMY ATLAS':'MOVEMENT STUDIO')}</Text>
     <Text style={s.title}>{tr(body?'Muscle explorer':selected?.[1]??'')}</Text></View><Button text={full?'Close':'Expand'} onPress={()=>setFullscreen(!full)}/></View>
@@ -94,18 +151,10 @@ function TrainerPanel({exercise,compact=false,explorer=false,onMuscleSelect}:Pro
       {matches.length>limit&&<Button text="Show more" onPress={()=>setLimit(limit+24)}/>}
       {!matches.length&&<Text style={s.note}>{tr('No matching exercises.')}</Text>}
     </View>}
-    <View style={[s.stage,{height:compact?288:body?Math.min(510,screenHeight*.55):360},full&&{height:Math.max(300,screenHeight*.64)}]}>
-      {error?<View style={s.error}><Text style={s.note}>{tr(error)}</Text><Button text="Reload viewer" onPress={()=>{setError('');reload(rev+1)}}/></View>:
-      <WebView key={rev} ref={web} source={source} style={{backgroundColor:'#030405'}} originWhitelist={['*']}
-        allowFileAccess={false} allowFileAccessFromFileURLs={false} allowUniversalAccessFromFileURLs={false}
-        onShouldStartLoadWithRequest={request=>request.url==='about:blank'||request.url.startsWith('data:text/html')}
-        androidLayerType="hardware" javaScriptEnabled domStorageEnabled={false} scrollEnabled={false}
-        onError={()=>setError('The 3D viewer could not start.')} onMessage={receive}/>}
-      {pending&&!error&&<View pointerEvents="none" style={[StyleSheet.absoluteFill,{justifyContent:'center',alignItems:'center',backgroundColor:'#141618',gap:14}]}><View style={{height:52,width:52,borderRadius:26,backgroundColor:'#343638'}}/><View style={{height:120,width:90,backgroundColor:'#282a2c',borderRadius:29}}/><Text style={s.note}>Preparing 3D view…</Text></View>}
-    </View>
+    {viewer(full)}
     <Text style={s.note}>{tr('Drag to orbit · Pinch to zoom · Tap a muscle')}</Text>
     <View style={s.row}><Button text="Camera" active={cameraTools} onPress={()=>setCameraTools(!cameraTools)}/>{cameraTools&&['Front','Side','Rear','Reset'].map(x=><Button key={x} text={x} onPress={()=>command('camera',x.toLowerCase())}/>)}
-      <Button text={overlay?'Anatomy':'Normal'} active={overlay} onPress={()=>{command('overlay',!overlay);setOverlay(!overlay)}}/></View>
+      <Button text={overlay?'Anatomy':'Normal'} active={overlay} onPress={()=>{if(!overlay&&muscle)command('select',muscle);command('overlay',!overlay);setOverlay(!overlay)}}/></View>
     {cameraTools&&<View style={s.row}><Button text="−" label="Zoom out" onPress={()=>command('zoom',.85)}/><Button text="+" label="Zoom in" onPress={()=>command('zoom',1.18)}/>
       {muscle&&<Button text="Focus" onPress={()=>command('focus',muscle)}/>}
       <Button text="Pan" active={panMode} onPress={()=>{command('panMode',!panMode);setPanMode(!panMode)}}/></View>}
@@ -126,26 +175,14 @@ function TrainerPanel({exercise,compact=false,explorer=false,onMuscleSelect}:Pro
       <View style={s.row}>{[0,.5,1].map((t,i)=><Button key={i} text={(i+1)+' · '+tr(selected[4+i])} onPress={()=>seek(t)}/>)}</View>
       {overlay&&<Text style={s.note}><Text style={{color:'#c2ff39'}}>{tr('Primary')} · {tr(selected[2])}</Text>{selected[3] ? <Text style={{color:'#89d9ff'}}>{'   '}{tr('Secondary')} · {tr(selected[3])}</Text>:null}</Text>}
     </>}
-    {body&&<><Button text="Find a muscle" onPress={()=>indexTo(true)}/><Modal transparent visible={indexOpen} animationType="slide" onRequestClose={()=>indexTo(false)}><View style={{flex:1,justifyContent:'flex-end'}}><Pressable style={{flex:1}} onPress={()=>indexTo(false)}/><ScrollView style={{maxHeight:screenHeight*.62,backgroundColor:theme.ink,borderRadius:24}} contentContainerStyle={{padding:22,gap:10}}><Text style={s.title}>Muscle index</Text>{muscles.map(m=><Button key={m} text={m} onPress={()=>selectMuscle(m)}/>)}</ScrollView></View></Modal></>}
-    <Modal transparent visible={!!muscle} animationType="slide" onRequestClose={()=>setMuscle('')}>
-      <View style={{flex:1,justifyContent:'flex-end'}}>
-        <Pressable accessibilityLabel="Dismiss" style={{flex:1}} onPress={()=>setMuscle('')}/>
-        <View style={{backgroundColor:'#191b1c',padding:20,gap:12,borderTopLeftRadius:26,borderTopRightRadius:26,maxHeight:screenHeight*.47}}>
-          <View style={s.heading}><Text style={[s.title,{flex:1}]}>{tr(muscle)}</Text><Button text="Close" onPress={()=>setMuscle('')}/></View>
-          <Text style={s.note}>{functions[muscle]}</Text>
-          <ScrollView horizontal style={{flexGrow:0,minHeight:46}} contentContainerStyle={{gap:6}}>{['',...new Set(related.flatMap(r=>catalogById.get(r[0])?.equipment??[]))].map(g=><Button key={g} text={g||'All equipment'} active={gear===g} onPress={()=>setGear(g)}/>)}</ScrollView>
-          <ScrollView contentContainerStyle={{gap:8,paddingBottom:22}}>
-          {related.filter(r=>!gear||catalogById.get(r[0])?.equipment.includes(gear)).map(r=><Button key={r[0]} text={'▷  '+tr(r[1])} onPress={()=>change(r[0],false)}/>)}
-          {!related.length&&<Text style={s.note}>No demonstrations available</Text>}
-          {onMuscleSelect&&<Button text="Exercise library" onPress={()=>{setMuscle('');onMuscleSelect(muscle)}}/>}
-          </ScrollView>
-        </View>
-      </View>
-    </Modal>
+    {sheets}
   </View>;
-  return fullscreen?<Modal visible animationType="fade" onRequestClose={()=>setFullscreen(false)}><SafeAreaView style={{flex:1,backgroundColor:theme.ink}}><ScrollView contentContainerStyle={{flexGrow:1}}>{panel(true)}</ScrollView></SafeAreaView></Modal>:panel(false);
+  if(body)return fullscreen?<Modal statusBarTranslucent navigationBarTranslucent visible animationType="fade" onRequestClose={()=>setFullscreen(false)}><SafeAreaView style={{flex:1,backgroundColor:'#06070b'}}>{atlas(true)}</SafeAreaView></Modal>:atlas(false);
+  if((explorer||(!compact&&exercise))&&!fullscreen)return <ScrollView contentContainerStyle={{padding:12}}>{panel(false)}</ScrollView>;
+  return fullscreen?<Modal statusBarTranslucent navigationBarTranslucent visible animationType="fade" onRequestClose={()=>setFullscreen(false)}><SafeAreaView style={{flex:1,backgroundColor:theme.ink}}><ScrollView contentContainerStyle={{flexGrow:1}}>{panel(true)}</ScrollView></SafeAreaView></Modal>:panel(false);
 }
 const s=StyleSheet.create({
+  tool:{minWidth:38,minHeight:44,alignItems:'center',justifyContent:'center'},
   panel:{backgroundColor:theme.ink,borderRadius:20,borderColor:theme.edge,borderWidth:0,padding:6,gap:10},
   heading:{flexDirection:'row',alignItems:'center',gap:8},kicker:{color:theme.lime,fontWeight:'700',fontSize:10,letterSpacing:1.7},
   title:{color:theme.text,fontSize:23,fontWeight:'700',marginTop:4},stage:{overflow:'hidden',borderRadius:12,backgroundColor:'#030405'},

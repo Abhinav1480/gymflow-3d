@@ -21,7 +21,7 @@ const checks=`
     id=name;reset();
     let previousMatrices, changed=false;
     for(const cycle of [0,.125,.25,.5,.75]){
-      build((1-cos(cycle*2*pi))/2,cycle);
+      const ramp=1-Math.abs(2*cycle-1);build(ramp*ramp*(3-2*ramp),cycle);
       if(items.some(item=>item[1].some(x=>!Number.isFinite(x))))throw Error(name+' invalid rig transform');
       if(skinMatrices.some(m=>m.some(v=>!Number.isFinite(v))))throw Error(name+' invalid skin palette');
       const matrices=JSON.stringify([skinMatrices,items.map(i=>i[1])]);
@@ -77,5 +77,3 @@ const mark=result.stdout?.match(/<html[^>]*>/)?.[0];
 assert.match(mark||String(result.error||result.stderr),new RegExp('data-test-result="passed '+(clips.length+1)+' stages"'));
 console.log('Passed '+clips.length+' demonstrations and the muscle map at five phases, 25-joint GPU skinning, 18 pick regions, fingers, outsole contact and camera/playback controls.');
 if(process.env.TRAINER_SCREENSHOT){args.splice(-2,2,'--screenshot='+process.env.TRAINER_SCREENSHOT,'--virtual-time-budget=320',pathToFileURL(html).href+'#capture');spawnSync(browser,args,{timeout:440000});}
-
-

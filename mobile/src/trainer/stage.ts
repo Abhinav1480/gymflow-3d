@@ -27,8 +27,8 @@ const fragment=[
  'if(onFloor){float r=length(world.xz);float rim=1.-smoothstep(.003,.012,abs(r-1.12));',
  'vec2 grid=abs(fract(world.xz/.40+.5)-.5);float line=1.-smoothstep(.001,.007,min(grid.x,grid.y));',
  'float shade=max(occlusion(shadows[0],.12),max(occlusion(shadows[1],.12),occlusion(shadows[2],.35)));',
- 'vec3 ground=mix(vec3(.078,.086,.092),vec3(.205,.222,.236),exp(-r*r*.48));',
- 'ground+=vec3(.009)*line*exp(-r*r*.33)+vec3(.042,.049,.055)*rim;gl_FragColor=vec4(ground*(1.-shade),1.);return;}',
+ 'vec3 ground=mix(vec3(.023,.028,.043),vec3(.156,.167,.20),exp(-r*r*.48));',
+ 'ground+=vec3(.001)*line*exp(-r*r*.33)+vec3(.0)*rim;gl_FragColor=vec4(ground*(1.-shade),1.);return;}',
  'float light=.50+.47*max(dot(N,normalize(vec3(-.55,.82,.7))),0.)+.19*max(dot(N,normalize(vec3(.7,.35,-.7))),0.);gl_FragColor=vec4(color*light,1.);}'
 ].join('\n');
 const prog=gl.createProgram();
@@ -49,15 +49,27 @@ function shape(g,p,s,c,group){put(g,mm(translate(p),scale(...s)),c,group)}
 const oval=(p,s,c,g)=>shape(ball,p,s,c,g),box=(p,s,c)=>shape(cube,p,s,c);
 function rod(a,b,r,c){put(tube,mm(bone(mix(a,b,.5),b),scale(r,len(sub(a,b))/2,r)),c)}
 
-function dumbbell(p,axis){const n=unit(axis);rod(add(p,mul(n,-.097)),add(p,mul(n,.097)),.016,steel);for(const s of [-1,1])rod(add(p,mul(n,s*.073)),add(p,mul(n,s*.118)),.068,rubber)}
-function barbell(c,w){rod(add(c,[-w,0,0]),add(c,[w,0,0]),.014,steel);for(const s of [-1,1]){rod(add(c,[s*(w-.10),0,0]),add(c,[s*(w-.046),0,0]),.139,rubber);rod(add(c,[s*(w-.045),0,0]),add(c,[s*(w-.038),0,0]),.049,lime)}}
+const grips=[];function dumbbell(p,axis){const n=unit(axis);grips.push({p,n});rod(add(p,mul(n,-.097)),add(p,mul(n,.097)),.016,steel);for(const s of [-1,1]){rod(add(p,mul(n,s*.067)),add(p,mul(n,s*.119)),.070,rubber);rod(add(p,mul(n,s*.12)),add(p,mul(n,s*.123)),.054,[.09,.10,.12]);rod(add(p,mul(n,s*.124)),add(p,mul(n,s*.126)),.017,steel)}}
+function barbell(c,w){grips.push({p:c,n:[1,0,0],span:w-.11});rod(add(c,[-w,0,0]),add(c,[w,0,0]),.014,steel);for(const s of [-1,1]){rod(add(c,[s*(w-.10),0,0]),add(c,[s*(w-.046),0,0]),.139,rubber);rod(add(c,[s*(w-.045),0,0]),add(c,[s*(w-.038),0,0]),.049,lime)}}
 function rack(height,z,width){for(const s of [-1,1]){box([s*width,height/2,z],[.026,height/2,.029],steel);box([s*width,.035,z],[.058,.035,.33],rubber)}rod([-width,height,z],[width,height,z],.022,steel)}
 `+renderer+motions+String.raw`
 function finishBody(pose){
  applyPose(pose);
+ base=skinMatrices[4];
+ for(const side of [-1,1]){
+   oval([side*.030,.664,.082],[.012,.006,.012],[.51,.52,.55]);
+   oval([side*.030,.664,.093],[.004,.003,.002],[.11,.12,.14]);
+ }
+ for(const l of pose.limbs){
+   base=l.foot;
+   oval([0,-.031,.032],[.056,.047,.115],[.295,.31,.35]);
+   oval([0,-.048,.109],[.058,.033,.101],[.30,.32,.36]);
+   oval([0,-.071,.052],[.061,.010,.161],[.145,.153,.17]);
+   for(let i=0;i<4;i++)rod([-.029, .008-i*.006,.039+i*.015],[.029, .008-i*.006,.039+i*.015],.003,[.46,.48,.5]);
+ }
  base=translate([0,0,0]);box([0,-.044,0],[11,.04,11],floor);
 }
-function build(t,cycle=phase){items=[];base=translate([0,0,0]);
+function build(t,cycle=phase){grips.length=0;items=[];base=translate([0,0,0]);
 const extra=extraPose(id,t,cycle);
 if(extra){extraEquipment(id,t,extra);finishBody(extra);return}
 const squat=id==='squat'||id==='barbell-squat',hinge=id==='kettlebell-deadlift',press=id.includes('chest-press')||id==='barbell-bench-press',bridge=id==='glute-bridge',leg=id==='leg-press',hang=id==='dead-hang',calf=id==='calf-raise';
@@ -70,7 +82,7 @@ const head=bridge?mm(mm(root,translate([0,.488,0])),mm(rx(.44*t),translate([0,-.
 const limbs=[],hands=[];
 for(let s of [-1,1]){
  const hip=pt(root,[s*.094,0,0]),ankle=press?[s*.245,.084,.35]:bridge?[s*.15,.079,.66]:leg?[s*.161,.82+.17*t,.48+.10*t]:[s*(squat?.163:.11),.080+heelRise+(hang?.13:0),hang?-.06:0];
- const knee=joint(hip,ankle,[s*.10,0,1],.416,.417);
+ const knee=id==='map'?[s*.112,.488,.026]:joint(hip,ankle,[s*.10,0,1],.416,.417);
  const foot=mm(translate(ankle),rx(leg?-2.24:heel));
  const shoulder=pt(root,[s*.196,.424,0]);let elbow,hand;
  if(press){hand=pt(root,[s*(id==='barbell-bench-press'?.276:.265-.065*t),.358,.22+.33*t]);elbow=joint(shoulder,hand,[s,0,.03],.293,.272)}

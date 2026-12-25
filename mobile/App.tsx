@@ -471,7 +471,7 @@ function Root() {
                   {screen === 'home' ? (
                     <Home saveCoach={persist} j={journal} go={go} quick={quick} />
                   ) : screen === 'explore' ? (
-                    <Page>
+                    <View style={{flex:1}}>
 
                       <Trainer
                         exercise={demo}
@@ -481,7 +481,7 @@ function Root() {
                           setMuscle(v);
                         }}
                       />
-                    </Page>
+                    </View>
                   ) : screen === 'updates' ? (
                       <ApplicationUpdates signedIn={Boolean(session)} activeWorkout={Boolean(journal.training.active)}
                         back={() => go('profile')}

@@ -49,9 +49,9 @@ const skeletonVertex=[
  'precision highp float;',
  'attribute vec3 P,N,C; attribute vec4 J,W; attribute float G,D;',
  'uniform mat4 bones['+bind.length+'], camera;uniform float anatomical,tints[19];',
- 'varying mediump vec3 albedo,normal,world;varying mediump float contour;varying mediump vec4 suit;',
+ 'varying mediump vec3 albedo,normal,world,rest;varying mediump float contour;varying mediump vec4 suit;',
  'void main(){mat4 skin=bones[int(J.x)]*W.x+bones[int(J.y)]*W.y+bones[int(J.z)]*W.z+bones[int(J.w)]*W.w;',
- 'world=(skin*vec4(P,1.)).xyz;normal=normalize(mat3(skin)*N);vec3 material=C;',
+ 'rest=P;world=(skin*vec4(P,1.)).xyz;normal=normalize(mat3(skin)*N);vec3 material=C;',
  // Bind-space fiber paths keep textile lines attached as the skeleton bends.
  'float side=abs(P.x);float fiber=side+.26*P.z+.09*P.y;',
  'if(G>0.5 && G<2.5)fiber=P.y+side*(.16+1.75*(P.y-.34));',
@@ -62,21 +62,32 @@ const skeletonVertex=[
  'float covered=step(.5,G)*step(-.76,P.y)*step(P.y,.49);',
  'suit=vec4(fiber,P.y,covered,D);',
  'if(covered>.5){float tint=tints[int(G+.5)];',
- 'vec3 surface=mix(vec3(.26,.288,.31),vec3(.69,.715,.73),smoothstep(.0,.92,D));',
+ 'vec3 surface=mix(vec3(.235,.24,.27),vec3(.61,.62,.66),smoothstep(.0,.92,D));',
  'if(anatomical>.5 && anatomical<1.5 && tint>.5 && tint<1.5)surface=mix(vec3(.05,.31,.41),vec3(.50,.88,1.),D);',
- 'if(anatomical>.5 && (tint>1.5 || anatomical>1.5))surface=mix(surface,mix(vec3(.31,.44,.03),vec3(.85,1.,.26),D),smoothstep(0.,2.,tint));',
- 'if(anatomical<.5)surface=mix(vec3(.49,.52,.55),surface,.10);material=surface;}albedo=material;contour=D;gl_Position=camera*vec4(world,1.);}'
+ 'if(anatomical>.5 && anatomical<1.5 && tint>1.5)surface=mix(surface,mix(vec3(.47,.69,.055),vec3(.80,1.,.25),D),smoothstep(0.,2.,tint));',
+ 'if(anatomical<.5)surface=mix(vec3(.49,.52,.55),surface,.10);material=surface;}albedo=material;contour=G>.5?tints[int(G+.5)]*.5:0.;gl_Position=camera*vec4(world,1.);}'
 ].join('\n');
 const skeletonFragment=[
- 'precision mediump float; varying mediump vec3 albedo,normal,world;varying mediump float contour;varying mediump vec4 suit;uniform vec3 eye; uniform float pickId;',
+ 'precision mediump float; varying mediump vec3 albedo,normal,world,rest;varying mediump float contour;varying mediump vec4 suit;uniform vec3 eye; uniform float pickId;uniform highp float anatomical;',
  'void main(){if(pickId>=0.){gl_FragColor=vec4(pickId/255.,0.,0.,1.);return;}',
  'vec3 n=normalize(normal),v=normalize(eye-world),key=normalize(vec3(-.50,.88,.64)),fill=normalize(vec3(.80,.33,.24));',
- 'float diffuse=.42+.48*max(dot(n,key),0.)+.16*max(dot(n,fill),0.)+.13*max(dot(n,normalize(vec3(.24,.65,-.72))),0.);',
+ 'float diffuse=.48+.58*max(dot(n,key),0.)+.16*max(dot(n,fill),0.)+.13*max(dot(n,normalize(vec3(.24,.65,-.72))),0.);',
  'float edge=pow(1.-max(0.,dot(n,v)),2.8)*(.22+.45*max(n.y,0.));',
  'vec3 H=normalize(v+key); float nh=max(0.,dot(n,H)),nv=max(.01,dot(n,v)),nl=max(.0,dot(n,key)); float rough=mix(.5,.64,suit.z);float a2=pow(rough,4.);float q=nh*nh*(a2-1.)+1.;float spec=a2/(3.14159*q*q);float k=(rough+1.)*(rough+1.)*.125;float F=.045+.955*pow(max(0.,1.-dot(v,H)),5.);float gloss=spec*F*nl/(4.*mix(nv,1.,k)*mix(nl,1.,k));',
- 'float rib=.5+.5*cos(580.*suit.x+1.3*sin(17.*suit.y));float bundles=.5+.5*cos(156.*suit.x+.65*sin(15.*suit.y));',
- 'float textile=1.-suit.z*(.13*rib+.16*pow(bundles,5.)+.11*(1.-suit.w));',
- 'vec3 lit=albedo*textile*diffuse+vec3(.48,.58,.72)*edge+vec3(gloss*1.8)+vec3(.10,.105,.084)*pow(max(dot(n,normalize(vec3(.7,.5,-.6))),0.),5.);gl_FragColor=vec4(lit,1.);}'
+ 'float rib=.5+.5*cos(940.*suit.x+1.3*sin(17.*suit.y));float bundles=.5+.5*cos(156.*suit.x+.65*sin(15.*suit.y));',
+ 'float textile=1.-suit.z*(.065*rib+.068*pow(bundles,5.)+.045*(1.-suit.w));',
+ 'float x=abs(rest.x),y=rest.y;float seam=1.;',
+ 'if(suit.z>.4 && rest.z>.02){',
+ 'if(y>.053 && y<.306 && x<.129){float width=.052+.14*y;float edgeDist=abs(x-width);float row=abs(fract((y+.003+.15*x)/.058)-.5)*.058;seam=min(min(x,edgeDist),x<width&&y>.123?row:abs(x-.105+.11*sin(18.*y)*.1));}',
+ 'if(y<-.07&&y>-.394){float mid=.11+.025*sin((y+.1)*9.);seam=min(seam,abs(abs(x-mid)-(.016+.024*sin((-y-.06)*9.))));}',
+ 'if(y>.285&&y<.43&&x<.17&&rest.z>.05){float pec=pow(abs((x-.085)/.082),2.35)+pow(abs((y-.357-.085*(x-.08))/(.066-.014*(x/.17)*(x/.17))),2.1);seam=min(seam,abs(pec-1.)*.027);}',
+ '}',
+ 'textile*=.65+.35*smoothstep(.0002,.0032,seam);',
+ 'vec3 dye=albedo;',
+ 'if(anatomical>1.5)dye=mix(dye,mix(vec3(.5,.68,.06),vec3(.80,1.,.26),suit.w),smoothstep(.24,.72,contour));',
+ 'float waist=.046-.072*x;float hem=-.123+.09*x;',
+ 'if(x<.206 && y<waist && y>hem){float stitch=min(waist-y,y-hem);float insert=smoothstep(.11,.15,x);vec3 knit=mix(vec3(.215,.227,.259),vec3(.30,.32,.35),insert);if(stitch<.005)knit+=.115; if(y>waist-.021)knit*=.72;dye=mix(knit,dye,smoothstep(.2,.65,contour)*step(.5,anatomical));}',
+ 'vec3 lit=dye*textile*diffuse+vec3(.66,.75,.92)*edge+vec3(gloss*1.8)+vec3(.10,.105,.084)*pow(max(dot(n,normalize(vec3(.7,.5,-.6))),0.),5.);gl_FragColor=vec4(lit,1.);}'
 ].join('\n');
 function linkSkin(){
  const program=gl.createProgram();
@@ -125,15 +136,30 @@ function applyPose(pose){
   const l=pose.limbs[i],j=5+i*7;
   transforms[j]=drive(pt(thorax,bind[j]),l.shoulder,thorax,bind[j],bind[j+1]);
   transforms[j+1]=drive(l.shoulder,l.elbow,transforms[j],bind[j+1],bind[j+2]);
-  transforms[j+2]=drive(l.elbow,l.hand,transforms[j+1],bind[j+2],bind[j+3]);
-  transforms[j+3]=fromBind(l.hand,l.palm||transforms[j+2],bind[j+3]);
+  // Treat equipment positions as grasp centres, offset the wrist toward the elbow.
+  const grip=grips.find(({p,n,span})=>{
+    const delta=sub(l.hand,p),along=dot(delta,n);
+    return Math.abs(along)<(span||.045)&&len(sub(delta,mul(n,along)))<.025;
+  });
+  let wrist=l.hand,palm=l.palm;
+  if(grip){
+    const shaft=grip.n,arm=unit(sub(l.elbow,l.hand)),projected=sub(arm,mul(shaft,dot(arm,shaft)));
+    if(len(projected)>.20){
+      const up=unit(projected),ref=rotateVector(transforms[j+1],[1,0,0]);
+      const across=mul(shaft,dot(shaft,ref)<0?-1:1),out=cross(across,up);
+      palm=axes(across,up,out,[0,0,0]);
+      wrist=add(add(l.hand,mul(up,.042)),mul(across,i===0?.01:-.01));
+    }
+  }
+  transforms[j+2]=drive(l.elbow,wrist,transforms[j+1],bind[j+2],bind[j+3]);
+  transforms[j+3]=fromBind(wrist,palm||transforms[j+2],bind[j+3]);
   transforms[j+4]=drive(l.hip,l.knee,root,bind[j+4],bind[j+5]);
   transforms[j+5]=drive(l.knee,l.ankle,transforms[j+4],bind[j+5],bind[j+6]);
   transforms[j+6]=fromBind(l.ankle,l.foot,bind[j+6]);
   const neutral=id==='map'||id==='squat'||id==='calf-raise'||id==='glute-bridge';
-  const curl=clamp(l.fingerCurl??(neutral?.08:.65),0,1),spread=clamp(l.fingerSpread??0,0,1),side=i===0?-1:1;
+  const curl=grip?1:clamp(l.fingerCurl??(neutral?.08:.65),0,1),spread=clamp(l.fingerSpread??0,0,1),side=i===0?-1:1;
   for(let digit=0;digit<3;digit++){
-   const joint=19+i*3+digit,amount=digit===2?-.38:1.36,angle=side*spread*(digit===0?-.22:digit===1?.34:-.47);
+   const joint=19+i*3+digit,amount=digit===2?-.38:grip?1.96:1.36,angle=side*spread*(digit===0?-.22:digit===1?.34:-.47);
    const widen=axes([cos(angle),sin(angle),0],[-sin(angle),cos(angle),0],[0,0,1],[0,0,0]);
    const baseRotation=mm(getRotation(transforms[j+3]),mm(widen,rx(-curl*amount)));
    transforms[joint]=fromBind(pt(transforms[j+3],bind[joint]),baseRotation,bind[joint]);
@@ -148,7 +174,7 @@ let glow=1;function drawSkin(camera,eye,picking){
  gl.uniformMatrix4fv(skinU.camera,false,camera);gl.uniformMatrix4fv(skinU.bones,false,palette);
  gl.uniform3fv(skinU.eye,eye);gl.uniform1f(skinU.anatomy,anatomy?(exploring?2:1):0);
  const main=primaryRegions||regionFamilies[primary]||[primary],helper=secondaryRegions||regionFamilies[secondary]||[secondary];
- gl.uniform1fv(skinU.tints,new Float32Array([0,...groups.map(g=>g===selected?2*glow:main.includes(g)?2:helper.includes(g)?1:0)]));
+ gl.uniform1fv(skinU.tints,new Float32Array([0,...groups.map(g=>(g===selected||(selected==='Chest'&&g==='Upper chest'))?2*glow:main.includes(g)?2:helper.includes(g)?1:0)]));
  for(const a of attributes){if(a.location<0)continue;gl.enableVertexAttribArray(a.location);gl.bindBuffer(gl.ARRAY_BUFFER,a.buffer);gl.vertexAttribPointer(a.location,a.size,a.type,a.normalized,a.stride,0)}
  if(picking){gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,pickIndices);
   for(let g=0;g<pickRanges.length;g++){const [count,offset]=pickRanges[g];if(count){gl.uniform1f(skinU.pick,g);gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,offset)}}}
