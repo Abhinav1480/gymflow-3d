@@ -1,5 +1,6 @@
 export const nutrientUnits = {
   protein: 'g',
+  saturated: 'g', sugar: 'g', sodium: 'mg',
   carbs: 'g',
   fat: 'g',
   fiber: 'g',
@@ -17,6 +18,12 @@ export interface Food {
   source: string;
   url?: string;
   ingredients?: Portion[];
+  ingredientText?: string;
+  allergens?: string;
+  imageUrl?: string;
+  serving?: string;
+  unit?: 'g' | 'ml';
+  scanNote?: string;
 }
 export interface Portion {
   food: Food;

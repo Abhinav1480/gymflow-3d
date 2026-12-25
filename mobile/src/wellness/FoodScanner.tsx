@@ -1,0 +1,577 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  Image,
+  Linking,
+  View,
+  StyleSheet,
+  Modal,
+  SafeAreaView,
+} from 'react-native';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import * as FS from 'expo-file-system/legacy';
+import { randomUUID } from 'expo-crypto';
+import * as Haptics from 'expo-haptics';
+import { WebView } from 'react-native-webview';
+import { ThemeContext, Button, Card, Field, Page, Row, T } from '../trainingUi';
+import { imagePage } from './imagePage';
+import { vision, type Label } from './camera';
+import { lookupBarcode } from './barcode';
+import {
+  fields,
+  keys,
+  readLabel,
+  labelFood,
+  suggestions,
+  type Draft,
+} from './scanner';
+import type { Food } from './model';
+
+type Mode = 'photo' | 'barcode' | 'label';
+type Props = {
+  initial: Mode;
+  foods: Food[];
+  back: () => void;
+  search: () => void;
+  choose: (foods: Food[]) => void;
+};
+export function FoodScanner(props: Props) {
+  const [mode, setMode] = useState(props.initial),
+    [attempt, retry] = useState(0);
+  return (
+    <Modal onRequestClose={props.back} animationType="slide">
+      <ThemeContext.Provider value={false}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: '#080c0a' }}>
+          <Session
+            {...props}
+            key={attempt}
+            initial={mode}
+            reset={(m) => {
+              setMode(m);
+              retry(attempt + 1);
+            }}
+          />
+        </SafeAreaView>
+      </ThemeContext.Provider>
+    </Modal>
+  );
+}
+function Session({
+  initial: mode,
+  foods,
+  back,
+  search,
+  choose,
+  reset,
+}: Props & { reset: (m: Mode) => void }) {
+  const [permission, ask] = useCameraPermissions(),
+    cam = useRef<CameraView>(null),
+    web = useRef<WebView>(null);
+  const [ready, setReady] = useState(false),
+    [loaded, setLoaded] = useState(false),
+    [torch, flash] = useState(false);
+  const [busy, setBusy] = useState(false),
+    [error, fail] = useState(''),
+    [code, setCode] = useState('');
+  const [draft, edit] = useState<Draft>(),
+    [raw, setRaw] = useState(''),
+    [thumb, setThumb] = useState('');
+  const [matches, setMatches] = useState<Food[]>(),
+    [picked, pick] = useState<Food[]>([]),
+    [query, type] = useState('');
+  const lock = useRef(false),
+    live = useRef(true),
+    line = useRef(new Animated.Value(0)).current;
+  const source = useMemo(
+    () => ({ html: mode === 'barcode' ? '' : imagePage(mode === 'label') }),
+    [mode],
+  );
+  useEffect(() => {
+    live.current = true;
+    const loop = Animated.loop(
+      Animated.sequence(
+        [1, 0].map((toValue) =>
+          Animated.timing(line, {
+            toValue,
+            duration: 1550,
+            useNativeDriver: true,
+          }),
+        ),
+      ),
+    );
+    loop.start();
+    return () => {
+      loop.stop();
+      live.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!busy) return;
+    const timer = setTimeout(() => {
+      live.current = false;
+      setBusy(false);
+      fail('Taking too long. Try a smaller image or search offline.');
+    }, 45000);
+    return () => clearTimeout(timer);
+  }, [busy]);
+  function start() {
+    lock.current = true;
+    setBusy(true);
+    void Haptics.selectionAsync().catch(() => {});
+  }
+  function problem(e: unknown) {
+    if (live.current) {
+      setBusy(false);
+      fail(e instanceof Error ? e.message : 'Scan failed. Please retry.');
+    }
+  }
+  async function barcode(n: string) {
+    if (lock.current || !live.current) return;
+    start();
+    try {
+      const food =
+        foods.find((f) => f.id === 'barcode-' + n) ?? (await lookupBarcode(n));
+      if (live.current) choose([food]);
+    } catch (e) {
+      problem(e);
+    }
+  }
+  async function capture() {
+    if (!cam.current || lock.current) return;
+    start();
+    try {
+      const frame = await cam.current.takePictureAsync({
+        base64: true,
+        quality: 0.85,
+        shutterSound: false,
+      });
+      if (!frame) throw Error('Wait for the camera to focus.');
+      await FS.deleteAsync(frame.uri, { idempotent: true });
+      if (!frame.base64) throw Error('No image captured.');
+      web.current?.injectJavaScript(
+        "processPhoto('data:image/jpeg;base64," + frame.base64 + "');true;",
+      );
+    } catch (e) {
+      problem(e);
+    }
+  }
+  async function receive(message: string) {
+    if (!live.current) return;
+    try {
+      const r = JSON.parse(message);
+      if (r.ready) return setLoaded(true);
+      if (r.busy) {
+        if (!lock.current) start();
+        return;
+      }
+      if (r.error) throw Error(r.error);
+      if (r.thumb) return setThumb('data:image/jpeg;base64,' + r.thumb);
+      if (typeof r.text === 'string') {
+        if (!r.text.trim())
+          throw Error(
+            'No text found. Fill the frame with a well-lit English label.',
+          );
+        setRaw(
+          'OCR confidence ' +
+            r.score +
+            '% · Check against the package\n' +
+            r.text,
+        );
+        edit(readLabel(r.text));
+      } else if (r.images) {
+        if (!vision || !FS.cacheDirectory)
+          throw Error('Photo matching needs the installed Android app.');
+        const labels: Label[] = [];
+        for (const data of r.images) {
+          if (!live.current) return;
+          const uri = FS.cacheDirectory + randomUUID() + '.jpg';
+          try {
+            await FS.writeAsStringAsync(uri, data, {
+              encoding: FS.EncodingType.Base64,
+            });
+            labels.push(...(await vision.labels(uri)));
+          } finally {
+            await FS.deleteAsync(uri, { idempotent: true });
+          }
+        }
+        if (!live.current) return;
+        const hits: Food[] = suggestions(labels).flatMap((s) => {
+          const food = foods.find((f) => f.id === s.id);
+          return food
+            ? [
+                {
+                  ...food,
+                  scanNote:
+                    s.label +
+                    ' · ' +
+                    Math.round(s.confidence * 100) +
+                    '% category confidence',
+                },
+              ]
+            : [];
+        });
+        for (const f of foods) {
+          const l = labels.find(
+            (l) =>
+              /^(biscuits?|cookies?|chocolate|bread|snacks?|biryani|paneer|juice|soda|chips|cake|pizza)$/i.test(
+                l.name,
+              ) && f.name.toLowerCase().includes(l.name.toLowerCase()),
+          );
+          if (l && !hits.some((h) => h.id === f.id))
+            hits.push({
+              ...f,
+              scanNote:
+                l.name +
+                ' � ' +
+                Math.round(l.confidence * 100) +
+                '% category only � verify product',
+            });
+        }
+        setRaw(
+          [
+            ...new Set(
+              labels
+                .sort((a, b) => b.confidence - a.confidence)
+                .map(
+                  (l) => l.name + ' ' + Math.round(l.confidence * 100) + '%',
+                ),
+            ),
+          ]
+            .slice(0, 6)
+            .join(' · '),
+        );
+        setMatches(hits);
+      }
+      setBusy(false);
+      void Haptics.selectionAsync().catch(() => {});
+    } catch (e) {
+      problem(e);
+    }
+  }
+  const actions = (
+    <Row>
+      <Button title="Retry" onPress={() => reset(mode)} />
+      <Button title="Search foods" onPress={search} />
+      <Button title="Close" onPress={back} />
+    </Row>
+  );
+  if (matches || draft || error)
+    return (
+      <Page>
+        {actions}
+        {thumb ? (
+          <Image
+            source={{ uri: thumb }}
+            resizeMode="contain"
+            style={{ height: 170 }}
+          />
+        ) : null}
+        {!!error && <T>{error}</T>}
+        {matches && (
+          <Card>
+            <T kind="h">
+              {matches.length ? 'Check each food' : 'No exact food match'}
+            </T>
+            <T kind="dim">Visual categories · {raw || 'Unknown'}</T>
+            <T>
+              Select foods you recognize. For a specific brand, scan its barcode
+              or printed label.
+            </T>
+            <Field
+              placeholder="Search foods and recipes"
+              value={query}
+              onChangeText={type}
+            />
+            {Array.from(
+              new Map(
+                [
+                  ...picked,
+                  ...matches,
+                  ...foods
+                    .filter(
+                      (f) =>
+                        query &&
+                        f.name.toLowerCase().includes(query.toLowerCase()),
+                    )
+                    .slice(0, 12),
+                ].map((f) => [f.id, f]),
+              ).values(),
+            ).map((f) => {
+              const active = picked.some((p) => p.id === f.id);
+              return (
+                <View key={f.id}>
+                  <Button
+                    active={active}
+                    title={(active ? '✓ ' : '') + f.name}
+                    onPress={() =>
+                      pick(
+                        active
+                          ? picked.filter((p) => p.id !== f.id)
+                          : [
+                              ...picked,
+                              {
+                                ...f,
+                                scanNote:
+                                  f.scanNote || 'Photo · manually identified',
+                              },
+                            ],
+                      )
+                    }
+                  />
+                  {!!f.scanNote && <T kind="dim">{f.scanNote}</T>}
+                </View>
+              );
+            })}
+            <Button
+              active
+              disabled={!picked.length}
+              title={'Review portions · ' + picked.length}
+              onPress={() => choose(picked)}
+            />
+          </Card>
+        )}
+        {draft && (
+          <Card>
+            <T kind="h">Check the label</T>
+            <T>{raw}</T>
+            <Field
+              placeholder="Product and brand"
+              value={draft.name}
+              onChangeText={(name) => edit({ ...draft, name })}
+            />
+            <T>
+              {draft.basis
+                ? 'Reference column'
+                : 'Choose one column and enter its values'}
+            </T>
+            <Row>
+              {['100 g', 'Serving'].map((basis) => (
+                <Button
+                  key={basis}
+                  title={'Per ' + basis}
+                  active={draft.basis === basis}
+                  onPress={() =>
+                    edit({
+                      ...draft,
+                      basis,
+                      values: basis === draft.basis ? draft.values : {},
+                    })
+                  }
+                />
+              ))}
+            </Row>
+            <Field
+              placeholder="Serving weight (g)"
+              value={draft.serving}
+              keyboardType="decimal-pad"
+              onChangeText={(serving) => edit({ ...draft, serving })}
+            />
+            {keys.map((k) => (
+              <View key={k}>
+                <T>
+                  {fields[k]} ({k === 'sodium' ? 'mg' : 'g'})
+                </T>
+                <Field
+                  keyboardType="decimal-pad"
+                  placeholder="Unknown"
+                  value={draft.values[k] ?? ''}
+                  onChangeText={(v) =>
+                    edit({ ...draft, values: { ...draft.values, [k]: v } })
+                  }
+                />
+              </View>
+            ))}
+            <Field
+              placeholder="Ingredients"
+              multiline
+              value={draft.ingredients}
+              onChangeText={(ingredients) => edit({ ...draft, ingredients })}
+            />
+            <Field
+              placeholder="Declared allergens"
+              multiline
+              value={draft.allergens}
+              onChangeText={(allergens) => edit({ ...draft, allergens })}
+            />
+            <T>
+              Check allergens on the original package. Scans may miss warnings.
+            </T>
+            {!!error && <T>{error}</T>}
+            <Button
+              active
+              title="Review portion"
+              onPress={() => {
+                try {
+                  choose([
+                    {
+                      ...labelFood(draft, 'label-' + randomUUID()),
+                      scanNote: 'English label · ' + raw.split(' · ')[0],
+                    },
+                  ]);
+                } catch (e) {
+                  problem(e);
+                }
+              }}
+            />
+          </Card>
+        )}
+        <Row>
+          <Button title="Scan barcode" onPress={() => reset('barcode')} />
+          <Button title="Scan label" onPress={() => reset('label')} />
+        </Row>
+      </Page>
+    );
+  return (
+    <View style={{ flex: 1, paddingVertical: 16, gap: 10 }}>
+      {permission?.granted && (
+        <CameraView
+          ref={cam}
+          style={StyleSheet.absoluteFill}
+          enableTorch={torch}
+          onCameraReady={() => setReady(true)}
+          onMountError={(e) => fail(e.message)}
+          barcodeScannerSettings={{
+            barcodeTypes: ['ean8', 'ean13', 'upc_a', 'upc_e', 'itf14'],
+          }}
+          onBarcodeScanned={
+            mode === 'barcode' ? (e) => void barcode(e.data) : undefined
+          }
+        />
+      )}
+      <View style={panel}>
+        <Row>
+          <Button title="Close" onPress={back} />
+          <Button
+            title={torch ? 'Flash off' : 'Flash on'}
+            onPress={() => flash(!torch)}
+          />
+          <Button title="Search" onPress={search} />
+        </Row>
+        <Row>
+          {(['photo', 'barcode', 'label'] as const).map((m) => (
+            <Button
+              key={m}
+              active={mode === m}
+              title={{ photo: 'Plate', barcode: 'Barcode', label: 'Label' }[m]}
+              onPress={() => reset(m)}
+            />
+          ))}
+        </Row>
+      </View>
+      <View style={{ flex: 1, justifyContent: 'center', padding: 26 }}>
+        {permission?.granted ? (
+          <View
+            style={{
+              height: '85%',
+              borderWidth: 2,
+              borderColor: '#75ffae',
+              borderRadius: 26,
+              overflow: 'hidden',
+            }}
+          >
+            <Animated.View
+              style={{
+                height: 2,
+                backgroundColor: '#75ffae',
+                transform: [
+                  {
+                    translateY: line.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [12, 124],
+                    }),
+                  },
+                ],
+              }}
+            />
+          </View>
+        ) : (
+          <Button
+            title={
+              permission?.canAskAgain === false
+                ? 'Open camera settings'
+                : 'Allow camera'
+            }
+            onPress={() =>
+              permission?.canAskAgain === false
+                ? void Linking.openSettings()
+                : void ask().catch(problem)
+            }
+          />
+        )}
+      </View>
+      <View style={panel}>
+        <T>
+          {mode === 'barcode'
+            ? 'Point at the code. Only its digits go to Open Food Facts.'
+            : mode === 'label'
+              ? 'Fill the frame with the English nutrition panel.'
+              : 'Show the whole plate. Images stay on this device.'}
+        </T>
+        {mode === 'barcode' ? (
+          <>
+            <Field
+              keyboardType="number-pad"
+              value={code}
+              placeholder="Enter barcode"
+              onChangeText={setCode}
+            />
+            <Button
+              active
+              title="Look up"
+              onPress={() => void barcode(code.trim())}
+            />
+          </>
+        ) : (
+          <>
+            <Button
+              active
+              disabled={!ready || !loaded}
+              title={mode === 'photo' ? 'Identify foods' : 'Read label'}
+              onPress={capture}
+            />
+            <View style={{ height: 46, overflow: 'hidden', borderRadius: 12 }}>
+              <WebView
+                source={source}
+                ref={web}
+                originWhitelist={['*']}
+                onShouldStartLoadWithRequest={(r) =>
+                  r.url === 'about:blank' || r.url.startsWith('data:text/html')
+                }
+                onMessage={(e) => void receive(e.nativeEvent.data)}
+                onError={() => fail('Image reader unavailable. Please retry.')}
+                onRenderProcessGone={() =>
+                  fail('Image too large. Try a smaller image.')
+                }
+              />
+            </View>
+          </>
+        )}
+      </View>
+      {busy && (
+        <View
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              backgroundColor: '#070e0bea',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 20,
+            },
+          ]}
+        >
+          <ActivityIndicator size="large" color="#70ffad" />
+          <T>
+            {mode === 'label'
+              ? 'Reading label…'
+              : mode === 'barcode'
+                ? 'Finding product…'
+                : 'Checking the plate…'}
+          </T>
+          <Button title="Cancel" onPress={back} />
+        </View>
+      )}
+    </View>
+  );
+}
+const panel = { backgroundColor: '#080c0aeb', padding: 14, gap: 10 };
