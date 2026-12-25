@@ -140,7 +140,9 @@ function Root() {
         }
       });
   };
-  const go = (s: Screen) => {
+  const [planDay,setPlanDay]=useState(0);
+  const go = (s: Screen,offset=0) => {
+    setPlanDay(offset);
     setEdit(false);
     setMuscle(undefined);
     demoTo(undefined);
@@ -393,8 +395,8 @@ function Root() {
                 }}
               >
                 <Image
-                  source={require('./assets/icon.png')}
-                  style={{ width: 86, height: 86, borderRadius: 20 }}
+                  source={require('./assets/monochrome.png')}
+                  style={{ width: 86, height: 86, borderRadius: 20,tintColor:c.accent }}
                 />
                 <ActivityIndicator color={c.accent} />
               </View>
@@ -419,7 +421,7 @@ function Root() {
                     flexDirection: 'row',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    borderBottomWidth: 0.5,
+                    borderBottomWidth: 0,
                     borderColor: c.line,
                   }}
                 >
@@ -433,8 +435,8 @@ function Root() {
                     }}
                   >
                     <Image
-                      source={require('./assets/icon.png')}
-                      style={{ width: 29, height: 29, borderRadius: 8, tintColor: undefined }}
+                      source={require('./assets/monochrome.png')}
+                      style={{ width: 29, height: 29, borderRadius: 8, tintColor: journal.light?c.ink:c.accent }}
                     />
                     <Text
                       style={{
@@ -449,7 +451,7 @@ function Root() {
                       <Text
                         style={{
                           fontSize: 12,
-                          color: journal.light ? '#bc162e' : '#ff4254',
+                          color: journal.light ? '#426000' : c.accent,
                         }}
                       >
                         3D
@@ -523,7 +525,7 @@ function Root() {
                     />
                   ) : (
                     <Training
-                      view={screen}
+                      view={screen} initialOffset={planDay}
                       data={journal.training}
                       profile={journal.profile}
                       notifications={journal.wellness.reminders}
@@ -567,17 +569,17 @@ function Root() {
                       >
                         <View
                           style={{
-                            borderRadius: 11,
+                            borderRadius: 22,
                             backgroundColor: selected
                               ? c.accent
                               : 'transparent',
-                            paddingVertical: 3,
+                            paddingVertical: 6,
                             paddingHorizontal: 11,
                           }}
                         >
                           <Feather
                             name={icons[i]}
-                            size={19}
+                            size={21}
                             color={selected ? c.accentInk : c.muted}
                           />
                         </View>

@@ -34,6 +34,7 @@ import { Library } from './ExerciseLibrary';
 import { Live, Insights, Coach } from './trainingSessions';
 
 export type TrainingProps = {
+  initialOffset?: number;
   data: TrainingData;
   onChange: (data: TrainingData) => void;
   view?: 'workouts' | 'assistant' | 'analytics' | 'session';
@@ -56,6 +57,7 @@ export default function Training(props: TrainingProps) {
   );
 }
 function Workspace({
+  initialOffset=0,
   data,
   onChange,
   view,
@@ -69,8 +71,8 @@ function Workspace({
   const [section, tab] = useState<'plan' | 'library' | 'session'>(
     view === 'session' ? 'session' : muscle ? 'library' : 'plan',
   );
-  const [offset, setOffset] = useState(0),
-    [weekly, setWeekly] = useState(true),
+  const [offset, setOffset] = useState(initialOffset),
+    [weekly, setWeekly] = useState(!initialOffset),
     [edit, setEdit] = useState<number | null>(null);
   const [pick, setPick] = useState<Picker | null>(null),
     [detail, setDetail] = useState<Exercise | null>(null),
@@ -258,8 +260,8 @@ function Workspace({
   return (
     <Page scrollEnabled={!dragging}>
       {nav}
-      <T kind="label">TRAINING CALENDAR</T>
-      <T kind="title">Your workouts</T>
+
+      <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><T kind="title">Your week</T>{offset!==0&&<Button title="Today" onPress={()=>shift(-offset)}/>}</View>
       <Row>
         <Button title="‹ Week" onPress={() => shift(-7)} />
         <T>

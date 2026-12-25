@@ -11,13 +11,13 @@ import {
 } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 export const dark = {
-  bg: '#070809',
-  surface: '#141619',
+  bg: '#080909',
+  surface: '#181a1b',
   line: '#2B2D31',
   ink: '#FAFAFB',
   muted: '#A7ABB4',
-  accent: '#32E58B',
-  accentInk: '#061D10',
+  accent: '#C2FF39',
+  accentInk: '#121709',
 };
 export const bright = {
   bg: '#F5F7EF',
@@ -25,8 +25,8 @@ export const bright = {
   line: '#CAD0C4',
   ink: '#162016',
   muted: '#536052',
-  accent: '#32E58B',
-  accentInk: '#061D10',
+  accent: '#C2FF39',
+  accentInk: '#121709',
 };
 export const Theme = createContext(dark);
 export const usePalette = () => useContext(Theme);
@@ -96,15 +96,15 @@ export function Button({
       style={({ pressed }) => ({
         backgroundColor: secondary ? c.surface : c.accent,
         borderColor: secondary ? c.line : c.accent,
-        borderWidth: 1,
-        borderRadius: 14,
+        borderWidth: 0,
+        borderRadius: 26,
         paddingVertical: 13,
         paddingHorizontal: 16,
         alignItems: 'center',
         justifyContent: 'center',
         flexDirection: 'row',
         gap: 9,
-        opacity: disabled ? 0.5 : pressed ? 0.76 : 1,
+        transform:[{scale:pressed?.97:1}],opacity: disabled ? 0.5 : pressed ? 0.76 : 1,
       })}
     >
       {icon && <Feather name={icon} color={color} size={16} />}
@@ -121,7 +121,7 @@ export function Card({ children }: { children: React.ReactNode }) {
       style={{
         backgroundColor: c.surface,
         borderRadius: 20,
-        borderWidth: StyleSheet.hairlineWidth,
+        borderWidth: 0,
         borderColor: c.line,
         padding: 18,
         gap: 10,
@@ -154,7 +154,7 @@ export function Field(props: TextInputProps) {
         color: c.ink,
         backgroundColor: c.surface,
         borderColor: c.line,
-        borderWidth: 1,
+        borderWidth: 0,
         borderRadius: 12,
         padding: 13,
         fontSize: 16,
@@ -184,7 +184,7 @@ export function Choices({
             accessibilityState={{ selected: on }}
             onPress={() => toggle(o)}
             style={{
-              borderWidth: 1,
+              borderWidth: 0,
               borderColor: on ? c.accent : c.line,
               backgroundColor: on ? c.accent : c.surface,
               borderRadius: 18,

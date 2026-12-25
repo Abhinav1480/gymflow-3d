@@ -198,29 +198,15 @@ export function Live({
       <T kind="label">
         {paused ? 'PAUSED' : 'LIVE SESSION'} / {durationText(elapsed(s, now))}
       </T>
+      {remaining>0&&<Row><T kind="title">{durationText(remaining)}</T><Button title="End rest" onPress={()=>update({...s,restUntil:null,remainingRest:0})}/></Row>}
       <T kind="title">{e?.name ?? 'Session review'}</T>
       <T kind="dim">
         {s.name} · {numberOfSets(s)} sets logged
       </T>
       {e && item ? (
         <>
-          <Card>
-            <T kind="label">
-              {tr('Exercise')} {s.current + 1} / {s.items.length}
-            </T>
-            <T>{e.cue}</T>
-            <T>Watch for this mistake · {e.mistake}</T>
-            <T kind="dim">
-              {e.breathing} {e.safety}
-            </T>
-            <Row>
-              <Button
-                title={spoken ? 'Voice cues on' : 'Voice cues off'}
-                active={spoken}
-                onPress={() => speak(!spoken)}
-              />
-            </Row>
-          </Card>
+          <View style={{flexDirection:'row',gap:4}}>{s.items.map((part,i)=><View key={i} style={{flex:1,height:4,backgroundColor:i===s.current?'#b8ec3c':part.records.length?'#769031':'#37393a'}}/>)}</View>
+          <T>{e.cue}</T>
           {hasTrainerAnimation(e.id) && <Trainer exercise={e.id} compact />}
           <Card>
             <T kind="h">
@@ -296,6 +282,23 @@ export function Live({
                 }}
               />
             ))}
+          </Card>
+          <Card>
+            <T kind="label">
+              {tr('Exercise')} {s.current + 1} / {s.items.length}
+            </T>
+
+            <T>Watch for this mistake · {e.mistake}</T>
+            <T kind="dim">
+              {e.breathing} {e.safety}
+            </T>
+            <Row>
+              <Button
+                title={spoken ? 'Voice cues on' : 'Voice cues off'}
+                active={spoken}
+                onPress={() => speak(!spoken)}
+              />
+            </Row>
           </Card>
           <Card>
             <T kind="label">REST TIMER</T>
@@ -391,8 +394,8 @@ export function Coach({
   function ask(input: string) {
     if (!input.trim()) return;
     setMessages([
-      ...messages,
       { q: input.trim(), a: assistantAnswer(input, data, profile, protein) },
+      ...messages,
     ]);
     setQ('');
   }
@@ -400,6 +403,7 @@ export function Coach({
     <Page>
       <T kind="label">OFFLINE ASSISTANT</T>
       <T kind="title">Training companion</T>
+      {!messages.length&&<T kind="dim">{assistantAnswer('What is my plan today?',data,profile,protein)}</T>}
       <Row>
         {[
           'What is my plan today?',
@@ -481,13 +485,9 @@ export function Insights({ data }: { data: TrainingData }) {
           />
         ))}
       </Row>
-      <Card>
-        <T kind="h">{entries.length} sessions</T>
-        <T>
-          {grouped.filter((g) => g.length).length} active days ·{' '}
-          {entries.reduce((sum, e) => sum + numberOfSets(e), 0)} recorded sets
-        </T>
-      </Card>
+      <View style={{flexDirection:'row',gap:10,paddingVertical:12}}>
+          {[entries.length,grouped.filter(g=>g.length).length,entries.reduce((n,e)=>n+numberOfSets(e),0)].map((n,i)=><View key={i} style={{flex:1,gap:4}}><T kind="title">{n}</T><T kind="dim">{['Sessions','Active days','Sets logged'][i]}</T></View>)}
+        </View>
       <Card>
         <T kind="h">Workout duration</T>
         <T kind="dim">Minutes per day · tap a point to inspect</T>

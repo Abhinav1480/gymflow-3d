@@ -62,10 +62,10 @@ const skeletonVertex=[
  'float covered=step(.5,G)*step(-.76,P.y)*step(P.y,.49);',
  'suit=vec4(fiber,P.y,covered,D);',
  'if(covered>.5){float tint=tints[int(G+.5)];',
- 'vec3 surface=mix(vec3(.105,.13,.145),vec3(.46,.49,.50),D);',
- 'if(anatomical>.5 && tint>.5)surface=mix(vec3(.06,.36,.17),vec3(.40,.95,.50),D);',
- 'if(anatomical>.5 && tint>1.5)surface=mix(vec3(.48,.055,.071),vec3(1.,.35,.28),D);',
- 'material=surface;}albedo=material;contour=D;gl_Position=camera*vec4(world,1.);}'
+ 'vec3 surface=mix(vec3(.26,.288,.31),vec3(.69,.715,.73),smoothstep(.0,.92,D));',
+ 'if(anatomical>.5 && anatomical<1.5 && tint>.5 && tint<1.5)surface=mix(vec3(.05,.31,.41),vec3(.50,.88,1.),D);',
+ 'if(anatomical>.5 && (tint>1.5 || anatomical>1.5))surface=mix(surface,mix(vec3(.31,.44,.03),vec3(.85,1.,.26),D),smoothstep(0.,2.,tint));',
+ 'if(anatomical<.5)surface=mix(vec3(.49,.52,.55),surface,.10);material=surface;}albedo=material;contour=D;gl_Position=camera*vec4(world,1.);}'
 ].join('\n');
 const skeletonFragment=[
  'precision mediump float; varying mediump vec3 albedo,normal,world;varying mediump float contour;varying mediump vec4 suit;uniform vec3 eye; uniform float pickId;',
@@ -73,10 +73,10 @@ const skeletonFragment=[
  'vec3 n=normalize(normal),v=normalize(eye-world),key=normalize(vec3(-.50,.88,.64)),fill=normalize(vec3(.80,.33,.24));',
  'float diffuse=.42+.48*max(dot(n,key),0.)+.16*max(dot(n,fill),0.)+.13*max(dot(n,normalize(vec3(.24,.65,-.72))),0.);',
  'float edge=pow(1.-max(0.,dot(n,v)),2.8)*(.22+.45*max(n.y,0.));',
- 'float gloss=pow(max(dot(n,normalize(v+key)),0.),28.)*.10;',
+ 'vec3 H=normalize(v+key); float nh=max(0.,dot(n,H)),nv=max(.01,dot(n,v)),nl=max(.0,dot(n,key)); float rough=mix(.5,.64,suit.z);float a2=pow(rough,4.);float q=nh*nh*(a2-1.)+1.;float spec=a2/(3.14159*q*q);float k=(rough+1.)*(rough+1.)*.125;float F=.045+.955*pow(max(0.,1.-dot(v,H)),5.);float gloss=spec*F*nl/(4.*mix(nv,1.,k)*mix(nl,1.,k));',
  'float rib=.5+.5*cos(580.*suit.x+1.3*sin(17.*suit.y));float bundles=.5+.5*cos(156.*suit.x+.65*sin(15.*suit.y));',
  'float textile=1.-suit.z*(.13*rib+.16*pow(bundles,5.)+.11*(1.-suit.w));',
- 'vec3 lit=albedo*textile*diffuse+vec3(.25,.36,.33)*edge+vec3(gloss);gl_FragColor=vec4(lit,1.);}'
+ 'vec3 lit=albedo*textile*diffuse+vec3(.48,.58,.72)*edge+vec3(gloss*1.8)+vec3(.10,.105,.084)*pow(max(dot(n,normalize(vec3(.7,.5,-.6))),0.),5.);gl_FragColor=vec4(lit,1.);}'
 ].join('\n');
 function linkSkin(){
  const program=gl.createProgram();
@@ -142,13 +142,13 @@ function applyPose(pose){
  skinMatrices=transforms;
  for(let j=0;j<transforms.length;j++)palette.set(transforms[j],j*16);
 }
-function drawSkin(camera,eye,picking){
+let glow=1;function drawSkin(camera,eye,picking){
  if(!rigPose)return;
  gl.useProgram(skinProgram);
  gl.uniformMatrix4fv(skinU.camera,false,camera);gl.uniformMatrix4fv(skinU.bones,false,palette);
  gl.uniform3fv(skinU.eye,eye);gl.uniform1f(skinU.anatomy,anatomy?(exploring?2:1):0);
  const main=primaryRegions||regionFamilies[primary]||[primary],helper=secondaryRegions||regionFamilies[secondary]||[secondary];
- gl.uniform1fv(skinU.tints,new Float32Array([0,...groups.map(g=>g===selected||main.includes(g)?2:helper.includes(g)?1:0)]));
+ gl.uniform1fv(skinU.tints,new Float32Array([0,...groups.map(g=>g===selected?2*glow:main.includes(g)?2:helper.includes(g)?1:0)]));
  for(const a of attributes){if(a.location<0)continue;gl.enableVertexAttribArray(a.location);gl.bindBuffer(gl.ARRAY_BUFFER,a.buffer);gl.vertexAttribPointer(a.location,a.size,a.type,a.normalized,a.stride,0)}
  if(picking){gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,pickIndices);
   for(let g=0;g<pickRanges.length;g++){const [count,offset]=pickRanges[g];if(count){gl.uniform1f(skinU.pick,g);gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,offset)}}}

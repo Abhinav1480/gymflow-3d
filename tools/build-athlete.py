@@ -12,7 +12,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
 ROOT = Path(__file__).resolve().parents[1]
-STEP = .0124
+STEP = .0096
 origin = np.array([-.60,-.91,-.20])
 grid = np.stack(np.meshgrid(*(np.arange(a,b,STEP) for a,b in zip(origin,[.61,.82,.27])),indexing='ij'),axis=-1)
 X,Y,Z = grid.transpose(3,0,1,2)
@@ -59,16 +59,14 @@ def segment(a,b,shape,k=.012):
 profile([0,0,0],[[-.113,.05,.052,0],[-.068,.132,.092,-.009],[0,.150,.105,-.01],[.06,.146,.098,0],[.13,.129,.088,.005],[.19,.132,.093,.007],[.27,.156,.105,.008],[.34,.179,.111,.006],[.39,.187,.105,0],[.425,.181,.087,-.003],[.452,.13,.066,-.004],[.49,.052,.052,-.01]])
 segment([0,.452,-.005],[0,.585,.004],[(0,.070,.065),(.42,.047,.048),(1,.052,.052)])
 profile([0,0,0],[[.542,.023,.04,.035],[.555,.045,.049,.027],[.574,.060,.061,.019],[.595,.070,.071,.014],[.626,.079,.076,.009],[.661,.078,.078,.005],[.69,.081,.083,.001],[.716,.080,.083,-.003],[.745,.070,.074,-.006],[.767,.049,.054,-.008],[.78,.017,.021,-.010],[.782,.001,.003,-.010]])
-# Swept crown and side taper follow the head instead of a spherical cap.
-ell([-.012,.746,-.010],[.074,.047,.072],.014,rotation=.18)
-ell([-.019,.727,.029],[.063,.041,.053],.013,rotation=.26)
+# Neutral teaching mannequin with a continuous brow and shallow facial planes.
 ell([0,.558,.061],[.034,.016,.024],.011)
 ell([0,.635,.081],[.014,.029,.013])
-ell([0,.618,.091],[.018,.011,.015])
+ell([0,.618,.091],[.015,.011,.012])
 ell([0,.591,.075],[.027,.006,.008],.004)
 for s in [-1,1]:
     ell([s*.045,.621,.060],[.027,.016,.019],.009,rotation=-s*.21)
-    ell([s*.054,.590,.019],[.024,.029,.041],.014,rotation=-s*.25)
+    ell([s*.048,.593,.019],[.019,.029,.041],.014,rotation=-s*.25)
     ell([s*.012,.615,.087],[.010,.007,.011],.004)
     ell([s*.08,.637,.003],[.012,.024,.012],.007)
     ell([s*.034,.654,.070],[.031,.007,.010],.005,rotation=s*.12)
@@ -87,7 +85,7 @@ for s in [-1,1]:
     points.extend([[s*.031,.419,-.005],sh,elb,wr,hip,knee,ank])
     parents.extend([2,first,first+1,first+2,0,first+4,first+5])
     segment([s*.091,.414,-.006],sh,[(0,.051,.056),(1,.070,.072)],.035)
-    ell(sh,[.074,.078,.072],.030,rotation=-s*.28,group='Shoulders')
+    ell(sh,[.073,.070,.072],.030,rotation=-s*.28,group='Shoulders')
     segment(sh,elb,[(0,.064,.065),(.18,.067,.068),(.40,.059,.063),(.65,.055,.059),(.83,.046,.049),(1,.041,.042)],.018)
     middle=(sh+elb)/2
     ell(middle+[0,0,.030],[.043,.092,.039],.021,s*.45,'Biceps')
@@ -99,7 +97,8 @@ for s in [-1,1]:
         dx=(j-1.5)*.0155
         ell(wr+[s*(.016+dx),-.055-(.007 if j in (1,2) else 0),.013],[.0075,.031,.0085],.003,s*.16)
     ell(wr+[-s*.021,-.025,.024],[.012,.029,.012],.009,-s*.35)
-    segment(hip,knee,[(0,.093,.094),(.12,.099,.103),(.30,.097,.098),(.55,.079,.085),(.81,.060,.067),(1,.057,.057)],.028)
+    ell(hip+[-s*.014,-.022,-.002],[.090,.103,.094],.029)
+    segment(hip,knee,[(0,.059,.074),(.13,.086,.095),(.30,.09,.096),(.55,.079,.085),(.81,.060,.067),(1,.057,.057)],.028)
     thigh=(hip+knee)/2
     ell(thigh+[s*.033,.01,.023],[.052,.151,.059],.025,s*.10,'Quadriceps')
     ell(thigh+[-s*.026,-.062,.037],[.043,.100,.040],.021,-s*.13,'Quadriceps')
@@ -157,6 +156,11 @@ faces=np.concatenate(tris); assert faces.min()>=0
 edge=np.concatenate([faces[:,[0,1]],faces[:,[1,2]],faces[:,[2,0]]])
 adj=coo_matrix((np.ones(len(edge)),edge.T),shape=(len(v),len(v)))
 components,labels=connected_components(adj,directed=False);assert components==1,components
+# Smooth cell boundaries, preserving the small joints and contact surface.
+ring=(adj+adj.T).tocsr()
+degree=np.maximum(1,ring.sum(1).A1)[:,None]
+for factor in (.44,-.31,.38):
+    v+=factor*(ring@v/degree-v)
 normal=np.zeros_like(v)
 face_norm=np.cross(v[faces[:,1]]-v[faces[:,0]],v[faces[:,2]]-v[faces[:,0]])
 for j in range(3):np.add.at(normal,faces[:,j],face_norm)
@@ -269,20 +273,10 @@ color[(y<-.741)&(y>-.817)]=[.85,.86,.80]
 color[(y<-.795)]=[.67,.70,.66]
 color[(y<-.864)]=[.24,.28,.29]
 color[(y<-.81)&(y>-.846)&(z>.02)&(z<.094)&((np.floor(z/.013)%2)==0)]=[.32,.37,.37]
-# Hair follows a high, shaped hairline with shorter sides at the temples.
-hairline=.683-.048*np.clip((.018-z)/.076,0,1)-.015*np.clip(ax/.084,0,1)
-hairline+=.007*np.sin(x*27+.4)*np.clip((z+.005)/.07,0,1)
-hair=y>hairline
-grain=.5+.5*np.cos(225*(x+.22*y-.33*z))
-color[hair]=np.array([.10,.069,.056])+grain[hair,None]*[.071,.046,.032]
-# A ribbed collar and bilateral shoulder seams follow the jersey panels.
-collar=shirt&(y>.420)&(np.sqrt((x/.09)**2+((z+.003)/.069)**2)<1.06)
-color[collar]=[.072,.119,.13]
-seam=shirt&(ax>.116)&(ax<.154)&(np.abs(y-(.434-(ax-.116)*.46))<.005)
-color[seam]=[.42,.52,.47]
-# Dark brows, lids and lips use the same head vertices; eyes get separate small meshes in the scene.
-color[(np.abs(ax-.034)<.021)&(np.abs(y-.659)<.004)&(z>.052)]=[.20,.13,.105]
-color[(ax<.019)&(np.abs(y-.592)<.003)&(z>.070)]=[.49,.285,.235]
+# Matte porcelain finish over the mannequin and its fitted anatomical suit.
+color[y>-.74]=[.54,.57,.59]
+color[(y>.452)&(y<.496)&(ax<.072)]=[.51,.54,.56]
+
 # Bundle a valid, portable GLB plus its offline WebView transport representation.
 buf=bytearray();views=[];accessors=[]
 def accessor(data,component,type_,target=None,normalized=False,bounds=False):

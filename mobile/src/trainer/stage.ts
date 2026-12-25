@@ -27,8 +27,8 @@ const fragment=[
  'if(onFloor){float r=length(world.xz);float rim=1.-smoothstep(.003,.012,abs(r-1.12));',
  'vec2 grid=abs(fract(world.xz/.40+.5)-.5);float line=1.-smoothstep(.001,.007,min(grid.x,grid.y));',
  'float shade=max(occlusion(shadows[0],.12),max(occlusion(shadows[1],.12),occlusion(shadows[2],.35)));',
- 'vec3 ground=mix(vec3(.055,.073,.079),vec3(.170,.212,.209),exp(-r*r*.48));',
- 'ground+=vec3(.033)*line*exp(-r*r*.33)+vec3(.075,.092,.069)*rim;gl_FragColor=vec4(ground*(1.-shade),1.);return;}',
+ 'vec3 ground=mix(vec3(.078,.086,.092),vec3(.205,.222,.236),exp(-r*r*.48));',
+ 'ground+=vec3(.009)*line*exp(-r*r*.33)+vec3(.042,.049,.055)*rim;gl_FragColor=vec4(ground*(1.-shade),1.);return;}',
  'float light=.50+.47*max(dot(N,normalize(vec3(-.55,.82,.7))),0.)+.19*max(dot(N,normalize(vec3(.7,.35,-.7))),0.);gl_FragColor=vec4(color*light,1.);}'
 ].join('\n');
 const prog=gl.createProgram();
@@ -55,11 +55,6 @@ function rack(height,z,width){for(const s of [-1,1]){box([s*width,height/2,z],[.
 `+renderer+motions+String.raw`
 function finishBody(pose){
  applyPose(pose);
- const head=pose.head||skinMatrices[4];base=head;
- for(const s of [-1,1]){
-  oval([s*.033,.645,.076],[.013,.005,.005],[.78,.73,.65]);
-  oval([s*.032,.645,.081],[.005,.004,.002],[.14,.12,.105]);
- }
  base=translate([0,0,0]);box([0,-.044,0],[11,.04,11],floor);
 }
 function build(t,cycle=phase){items=[];base=translate([0,0,0]);

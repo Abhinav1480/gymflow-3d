@@ -242,7 +242,7 @@ function Session({
         setRaw(
           [
             ...new Set(
-              labels
+              labels.filter(l=>/food|fruit|vegetable|drink|bread|snack|rice|cuisine|dish|meat|egg|dairy|dessert|chocolate|milk|chicken|apple|banana|cookie|biscuit/i.test(l.name))
                 .sort((a, b) => b.confidence - a.confidence)
                 .filter(
                   (l, i, a) => a.findIndex((v) => v.name === l.name) === i,
@@ -297,7 +297,7 @@ function Session({
             <T kind="h">
               {matches.length ? 'Check each food' : 'No exact food match'}
             </T>
-            <T kind="dim">Visual categories · {raw || 'Unknown'}</T>
+            <T kind="dim">{raw || 'No reliable visual category. Choose the items below.'}</T>
             <T>
               Select foods you recognize. For a specific brand, scan its barcode
               or printed label.
@@ -504,7 +504,7 @@ function Session({
             style={{
               height: '85%',
               borderWidth: 2,
-              borderColor: '#75ffae',
+              borderColor: '#c2ff39',
               borderRadius: 26,
               overflow: 'hidden',
             }}
@@ -512,7 +512,7 @@ function Session({
             <Animated.View
               style={{
                 height: 2,
-                backgroundColor: '#75ffae',
+                backgroundColor: '#c2ff39',
                 transform: [
                   {
                     translateY: line.interpolate({
@@ -599,7 +599,7 @@ function Session({
             },
           ]}
         >
-          <ActivityIndicator size="large" color="#70ffad" />
+          <ActivityIndicator size="large" color="#c2ff39" />
           <T>
             {mode === 'label'
               ? 'Reading label…'
@@ -613,4 +613,4 @@ function Session({
     </View>
   );
 }
-const panel = { backgroundColor: '#080c0aeb', padding: 14, gap: 10 };
+const panel = { backgroundColor: '#090a0bf2', padding: 14, gap: 10 };

@@ -1,7 +1,7 @@
 export function imagePage(label: boolean) {
   const data = label ? require('./ocrData') : null;
   return `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'unsafe-inline'">
-<style>body{background:#19221e;color:#8effba;margin:0;text-align:center;font:600 16px/46px sans-serif}input{position:absolute;inset:0;opacity:0;width:100%}</style>
+<style>body{background:#202222;color:#c2ff39;margin:0;text-align:center;font:600 16px/46px sans-serif}input{position:absolute;inset:0;opacity:0;width:100%}</style>
 Choose from gallery<input aria-label="Choose from gallery" type=file accept="image/*">
 <script>
 const send=o=>ReactNativeWebView.postMessage(JSON.stringify(o)), picker=document.querySelector('input');

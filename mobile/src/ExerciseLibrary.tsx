@@ -1,3 +1,4 @@
+import Feather from '@expo/vector-icons/Feather';
 import {aliasesFor,detailedRegions,matchesMuscle} from './catalogDetails';
 import {useTranslate} from './language';
 import React, { useState } from 'react';
@@ -47,7 +48,7 @@ export function Library({
       (!only3d || hasTrainerAnimation(e.id)) &&
       (!saved || data.favorites.includes(e.id)),
   );
-  const colors = useColors();
+  const colors = useColors(), c=colors;
   const filtersAndTitle = (
     <View style={{gap:14}}>
       {header}
@@ -178,7 +179,9 @@ export function Library({
               : onChoose(e)
           }
         >
-          <Card>
+          <View style={{flexDirection:'row',gap:12,alignItems:'center',paddingVertical:14,borderBottomWidth:.6,borderColor:c.line}}>
+<View style={{width:40,height:40,borderRadius:20,backgroundColor:c.chip,alignItems:'center',justifyContent:'center'}}><Feather name={pair.some(v=>v.id===e.id)?'check':hasTrainerAnimation(e.id)?'box':'activity'} size={18} color={c.accent}/></View>
+<View style={{flex:1,gap:3}}>
             <T kind="label">
               {e.muscle.toUpperCase()}
               {hasTrainerAnimation(e.id) ? '  /  3D' : ''}
@@ -187,7 +190,7 @@ export function Library({
             <T kind="dim">
               {e.difficulty} · {e.equipment.map(v=>tr(v)).join(', ') || 'Bodyweight'}
             </T>
-          </Card>
+          </View><Feather name="chevron-right" size={16} color={c.dim}/></View>
         </Pressable>
       )}/>
   );

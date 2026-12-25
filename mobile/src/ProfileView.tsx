@@ -1,3 +1,7 @@
+import Feather from '@expo/vector-icons/Feather';
+import {usePalette} from './ui';
+import {useTranslate} from './language';
+import {Pressable,View} from 'react-native';
 import React, { useEffect, useState } from 'react';
 import { Alert, Linking, Platform, Share, Text } from 'react-native';
 import * as FS from 'expo-file-system/legacy';
@@ -41,6 +45,7 @@ export default function ProfileView({
   remove: () => Promise<void>;
   logout: () => Promise<void>;
 }) {
+  const palette=usePalette(),tr=useTranslate();
   const [email, em] = useState(''),
     [password, pw] = useState(''),
     [playlist, pl] = useState(j.playlist),
@@ -107,8 +112,8 @@ export default function ProfileView({
   }
   return (
     <Page>
-      <Label>PERSONAL SPACE</Label>
-      <Title>{j.profile.name}</Title>
+      <View style={{flexDirection:'row',alignItems:'center',gap:12}}><View style={{backgroundColor:palette.accent,width:54,height:54,borderRadius:27,alignItems:'center',justifyContent:'center'}}><Text style={{color:palette.accentInk,fontWeight:'900',fontSize:22}}>{j.profile.name.trim().slice(0,1).toUpperCase()}</Text></View><View style={{flex:1}}>
+      <Title>{j.profile.name}</Title></View></View>
       <Body>
         {j.profile.location} training · {j.profile.experience} ·{' '}
         {j.profile.duration} minutes
@@ -125,8 +130,11 @@ export default function ProfileView({
             ['Achievements', 'achievements'],
             ['Reminder schedule', 'reminders'],
           ] as const
-        ).map(([title, s]) => (
-          <Button key={s} secondary title={title} onPress={() => go(s)} />
+        ).map(([title, s],i) => (
+          <Pressable key={s} accessibilityRole="button" style={{flexDirection:'row',gap:14,alignItems:'center',minHeight:46}} onPress={()=>go(s)}>
+<Feather name={(['bar-chart-2','moon','message-circle','video','award','bell'] as const)[i]} size={18} color={palette.muted}/>
+<Text style={{fontWeight:'600',color:palette.ink,flex:1,fontSize:15}}>{tr(title)}</Text>
+<Feather name="chevron-right" size={16} color={palette.muted}/></Pressable>
         ))}
       </Card>
       <Card>

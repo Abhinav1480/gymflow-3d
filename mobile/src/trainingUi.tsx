@@ -1,3 +1,5 @@
+import {dark} from './ui';
+import * as Haptics from 'expo-haptics';
 import {useTranslate} from './language';
 import React, { createContext, useContext } from 'react';
 import {
@@ -23,13 +25,13 @@ export function useColors() {
         chip: '#e6efd7',
       }
     : {
-        bg: '#070809',
-        panel: '#141619',
+        bg: dark.bg,
+        panel: dark.surface,
         text: '#f5f7f1',
         dim: '#a7abb4',
         line: '#2b2d31',
-        accent: '#32e58b',
-        chip: '#113829',
+        accent: dark.accent,
+        chip: '#293419',
       };
 }
 export function T({
@@ -79,20 +81,20 @@ export function Button({
       accessibilityRole="button"
       accessibilityState={{ disabled, selected: active }}
       disabled={disabled}
-      onPress={onPress}
+      onPress={()=>{void Haptics.selectionAsync().catch(()=>{});onPress()}}
       style={({ pressed }) => ({
-        borderRadius: 12,
-        borderWidth: 1,
+        borderRadius: 24,
+        borderWidth: 0,
         borderColor: active ? c.accent : c.line,
-        backgroundColor: active ? c.chip : c.panel,
+        backgroundColor: active ? c.accent : c.line,
         paddingHorizontal: 13,
         paddingVertical: 10,
-        minHeight: 42,
+        minHeight: 44,
         justifyContent: 'center',
-        opacity: disabled ? 0.4 : pressed ? 0.7 : 1,
+        transform:[{scale:pressed?.96:1}],opacity: disabled ? 0.4 : pressed ? 0.7 : 1,
       })}
     >
-      <T style={{ color: active ? c.accent : c.text, fontWeight: '600' }}>
+      <T style={{ color: active ? (c.accent==='#456100'?'white':dark.accentInk) : c.text, fontWeight: '600' }}>
         {title}
       </T>
     </Pressable>
@@ -121,7 +123,7 @@ export function Card({ children }: { children: React.ReactNode }) {
         borderRadius: 18,
         padding: 16,
         gap: 10,
-        borderWidth: StyleSheet.hairlineWidth,
+        borderWidth: 0,
         borderColor: c.line,
       }}
     >
@@ -143,10 +145,10 @@ export function Field(props: TextInputProps) {
           color: c.text,
           backgroundColor: c.bg,
           borderColor: c.line,
-          borderWidth: 1,
+          borderWidth: 0,
           borderRadius: 10,
           padding: 10,
-          minHeight: 42,
+          minHeight: 44,
         },
         props.style,
       ]}
