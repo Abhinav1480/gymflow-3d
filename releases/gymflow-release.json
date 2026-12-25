@@ -1,16 +1,16 @@
 {
-  "bytes": 78754544,
-  "version": "1.2.0",
-  "versionCode": 3,
-  "notes": "# GYMFLOW 3D 1.2.0\n\nDaily coaching, training reviews, interactive muscle guidance, activity tracking and meal feedback. Install the signed ARM64 APK over the existing installation and select Update. Keep the existing installation to preserve local data. New activity tracking requires your permission and a compatible sensor.",
-  "publishedAt": "2026-12-24T17:02:38.152Z",
-  "tag": "v1.2.0",
+  "bytes": 78891617,
+  "version": "1.2.1",
+  "versionCode": 4,
+  "notes": "# GYMFLOW 3D 1.2.1\n\nThe new GYMFLOW mark appears on the launcher and startup screen. Android supports adaptive launcher masks and themed icons on compatible devices. This build includes the updated dashboard, motion tracker shortcuts and anatomical trainer.\n\nInstall the ARM64 APK over your current GYMFLOW 3D app and choose Update. The application ID and original signing certificate are preserved.",
+  "publishedAt": "2026-12-25T06:47:48.002Z",
+  "tag": "v1.2.1",
   "apkName": "GYMFLOW-3D.apk",
-  "sha256": "b3172a009fecb4963d10502ee5d82075e7351d92e3e674daaeb43ae60f9745e5",
+  "sha256": "74051590ac85a04cfff5d8ba565919d9c8749317729066b44fabc28a6cb298da",
   "platform": "android",
   "applicationId": "app.gymflow.training",
   "channel": "production",
   "projectId": "16d19367-9004-48a9-b3d0-9aad524fcf91",
   "certificateSha256": "61f265af6eefbafc524936acb53a4c5791ee717c0bd949b4d76d576b5a7b4a32",
-  "runtimeVersion": "0b22a558d00e1c1eb4b4af02136fcee9483d4eda"
+  "runtimeVersion": "c9464cc262b7da7f21605d3945ceaa88224faa9b"
 }
