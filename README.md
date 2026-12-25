@@ -23,6 +23,7 @@ A device-only profile works without sign-in. Preserve the local signing certific
 | Section | Actions |
 | --- | --- |
 | Home | Review today’s routine and recorded sets, select a date in the week, open a session and check recent activity. |
+| Steps | Start counting and allow Physical activity on Android. Use the phone step sensor where available. Motion estimate requires GYMFLOW open with the display on. Check the last seven days or add missed steps manually. |
 | Workouts | Search 330 built-in exercises, filter by equipment and muscle, compare movements, add custom exercises, customize sets and reps, reorder items, duplicate templates and reschedule sessions. |
 | Live session | Enter weights and reps, edit sets, listen to cues, change exercises, pause, resume and record a session note. Active sessions survive app restarts. |
 | 3D Explore | Play the rigged exercise demonstrations. Orbit, pan, zoom, select a phase or change playback speed. Tap an anatomical region to open matching exercises. See the [rendered pose sheet](docs/trainer-preview.jpg). |

@@ -1,3 +1,4 @@
+import {StepsScreen} from './src/StepsScreen';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -58,8 +59,8 @@ import {
 Splash.setOptions({ duration: 400, fade: true });
 void Splash.preventAutoHideAsync().catch(() => {});
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const tabs = ['home', 'workouts', 'explore', 'nutrition', 'profile'] as const;
-const icons = ['home', 'calendar', 'box', 'coffee', 'user'] as const;
+const tabs = ['home', 'workouts', 'explore', 'steps', 'nutrition', 'profile'] as const;
+const icons = ['home', 'calendar', 'box', 'activity', 'coffee', 'user'] as const;
 export default function App() {
   return (
     <SafeAreaProvider>
@@ -368,6 +369,8 @@ function Root() {
     });
     go('session');
   };
+  const stepTitle = { English: 'Steps', 'हिन्दी': 'कदम', 'తెలుగు': 'అడుగులు' }[journal?.language ?? 'English'];
+  const tabTitles = [t[0], t[1], '3D', stepTitle, t[3], t[4]];
   const tab = tabs.includes(screen as (typeof tabs)[number])
     ? screen
     : screen === 'photo' ? 'nutrition' : screen === 'form' ? 'home' : ['session', 'analytics', 'assistant'].includes(screen)
@@ -470,6 +473,8 @@ function Root() {
                 <View style={{ flex: 1 }}>
                   {screen === 'home' ? (
                     <Home saveCoach={persist} j={journal} go={go} quick={quick} />
+                  ) : screen === 'steps' ? (
+                    <StepsScreen/>
                   ) : screen === 'explore' ? (
                     <View style={{flex:1}}>
 
@@ -590,7 +595,7 @@ function Root() {
                             color: selected ? c.ink : c.muted,
                           }}
                         >
-                          {t[i]}
+                          {tabTitles[i]}
                         </Text>
                       </Pressable>
                     );

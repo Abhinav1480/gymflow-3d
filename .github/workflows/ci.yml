@@ -21,7 +21,7 @@ jobs:
             mobile/package-lock.json
             backend/package-lock.json
       - run: npm ci --prefix mobile && npm ci --prefix backend
-      - run: npm run check --prefix mobile && npm test --prefix mobile && node --test mobile/tests/scanner.mjs mobile/tests/catalog.mjs mobile/tests/athlete.mjs mobile/tests/motionPaths.mjs
+      - run: npm run check --prefix mobile && npm test --prefix mobile && node --test mobile/tests/steps.mjs mobile/tests/scanner.mjs mobile/tests/catalog.mjs mobile/tests/athlete.mjs mobile/tests/motionPaths.mjs
       - run: npm test --prefix backend && node backend/integration/auth.mjs
       - run: npm run test:3d --prefix mobile
         env: {CHROME_PATH: /usr/bin/google-chrome}

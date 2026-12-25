@@ -11,6 +11,7 @@ import { getWellnessSummary } from './Wellness';
 import { Page, Title, Label, Body, Card, Button, usePalette } from './ui';
 export type Screen =
   | 'home'
+  | 'steps'
   | 'workouts'
   | 'explore'
   | 'photo'
@@ -202,7 +203,7 @@ export function Home({
         </Pressable>)}
       </View>
       <View style={{flexDirection:'row',gap:10}}>
-        <StepCounter/>
+        <StepCounter open={()=>go('steps')}/>
         <Pressable accessibilityRole="button" onPress={()=>go('nutrition')} style={{flex:1,padding:12,gap:5,borderRadius:18,backgroundColor:c.surface}}>
           <View style={{flexDirection:'row',alignItems:'center',gap:6}}>
             <Feather name="coffee" size={17} color="#b8ea42"/>

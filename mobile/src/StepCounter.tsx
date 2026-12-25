@@ -1,98 +1,333 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import { Pressable, Text, View, AppState, PermissionsAndroid, Platform } from 'react-native';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import {
+  AppState,
+  PermissionsAndroid,
+  Platform,
+  Pressable,
+  Text,
+  View,
+} from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 import * as SecureStore from 'expo-secure-store';
-import { usePalette } from './ui';
 import Feather from '@expo/vector-icons/Feather';
+import { usePalette } from './ui';
+import { MotionSteps } from './MotionSteps';
+import {
+  changeSource,
+  reading,
+  replaceDay,
+  restore,
+  roll,
+  total,
+  type Source,
+  type StepLog,
+} from './stepModel';
 
 type Steps = {
-  hasStepSensor(): boolean;
+  hasStepSensor?(): boolean;
   startSteps(): boolean;
   stopSteps(): void;
-  addListener(name: 'stepReading', fn: (event: { raw: number }) => void): { remove(): void };
+  addListener(
+    name: 'stepReading',
+    fn: (event: { raw: number }) => void,
+  ): { remove(): void };
 };
-const native = Platform.OS === 'android' ? requireOptionalNativeModule<Steps>('GymFlowVision') : null;
-const consent = 'gymflow.steps.enabled';
+const android = Platform.OS === 'android';
+const native = android
+  ? requireOptionalNativeModule<Steps>('GymFlowVision')
+  : null;
+const permission = PermissionsAndroid.PERMISSIONS.ACTIVITY_RECOGNITION;
+const needsPermission =
+  android && Number(Platform.Version) >= 29 && !!native?.hasStepSensor;
 const journal = 'gymflow.steps.today';
+const consent = 'gymflow.steps.enabled';
 let writes = Promise.resolve();
+function hasSensor() {
+  try {
+    return !!native?.hasStepSensor?.();
+  } catch {
+    return false;
+  }
+}
+type Status =
+  | 'loading'
+  | 'off'
+  | 'connecting'
+  | 'waiting'
+  | 'counting'
+  | 'denied'
+  | 'unavailable'
+  | 'error';
+type State = {
+  log: StepLog;
+  status: Status;
+  busy: boolean;
+  hardware: boolean;
+  warning: string;
+  select: (mode: Source) => Promise<void>;
+  setManual: (value: number, day: string) => void;
+  reload: () => void;
+};
+const Context = createContext<State | null>(null);
+export const useSteps = () => useContext(Context)!;
 
-type StepState = { available: boolean; enabled: boolean; loaded: boolean; count: number; message: string; busy: boolean; toggle(): Promise<void> };
-const Context = createContext<StepState | null>(null);
-
-export function StepCounterProvider({children}: {children: React.ReactNode}) {
-  const [available] = useState(() => !!native?.hasStepSensor?.());
-  const [enabled, setEnabled] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  const [count, setCount] = useState(0);
-  const [message, setMessage] = useState('');
+export function StepCounterProvider({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const [log, setLog] = useState(() => restore(null, false));
+  const current = useRef(log);
+  const [status, report] = useState<Status>('loading');
+  const [hardware, setHardware] = useState(hasSensor);
+  const [warning, warn] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    let live = true;
-    SecureStore.getItemAsync(consent).then(value => {
-      if (live) { setEnabled(value === 'yes'); setLoaded(true); }
-    }).catch(() => { if (live) setMessage('Step settings could not be opened.'); });
-    return () => { live = false; };
+  const [attempt, retry] = useState(0);
+  const [active, setActive] = useState(AppState.currentState === 'active');
+  const [motion, setMotion] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+
+  const save = useCallback((next: StepLog) => {
+    if (next === current.current) return;
+    current.current = next;
+    setLog(next);
+    writes = writes
+      .then(async () => {
+        // Coalesce fast batches when the OS key store is busy.
+        if (current.current !== next) return;
+        await SecureStore.setItemAsync(journal, JSON.stringify(next));
+        warn('');
+      })
+      .catch(() => warn('This change could not be saved on the phone.'));
   }, []);
   useEffect(() => {
-    if (!available || !enabled || !native) return;
-    const sensor = native;
-    let live = true, ready = false;
-    let day = new Date().toDateString(), total = 0, previous: number | undefined;
-    const listener = sensor.addListener('stepReading', ({raw}) => {
-      if (!live || !ready || !Number.isFinite(raw)) return;
-      const today = new Date().toDateString();
-      if (today !== day) { day = today; total = 0; previous = undefined; }
-      if (previous !== undefined && raw >= previous) total += Math.floor(raw - previous);
-      previous = raw;
-      setCount(total);
-      const record = JSON.stringify({ day, total });
-      writes = writes.then(() => SecureStore.setItemAsync(journal, record)).catch(() => {});
-    });
-    function refresh() {
-      if (!live || !ready) return;
-      sensor.stopSteps();
-      if (new Date().toDateString() !== day) { day = new Date().toDateString(); total = 0; previous = undefined; setCount(0); }
-      if (AppState.currentState === 'active') {
-        try { setMessage(sensor.startSteps() ? '' : 'Step readings are unavailable.'); }
-        catch { setMessage('Allow physical activity in Android settings to resume.'); }
+    let live = true;
+    async function load() {
+      try {
+        await writes;
+        const [raw, enabled] = await Promise.all([
+          SecureStore.getItemAsync(journal),
+          SecureStore.getItemAsync(consent),
+        ]);
+        if (!live) return;
+        const data = restore(raw, enabled === 'yes');
+        current.current = data;
+        setLog(data);
+        setLoaded(true);
+        report(data.mode === 'off' ? 'off' : 'connecting');
+      } catch {
+        if (live) report('error');
       }
     }
-    const state = AppState.addEventListener('change', refresh);
-    writes.then(() => SecureStore.getItemAsync(journal)).then(value => {
-      if (!live) return;
-      const saved = value ? JSON.parse(value) : null;
-      if (saved?.day === day && Number.isSafeInteger(saved.total) && saved.total >= 0) total = saved.total;
-      setCount(total); ready = true; refresh();
-    }).catch(() => { if (live) setMessage('Saved steps could not be opened.'); });
-    return () => { live = false; state.remove(); listener.remove(); sensor.stopSteps(); };
-  }, [enabled, available]);
-  async function toggle() {
+    void load();
+    return () => {
+      live = false;
+    };
+  }, [attempt]);
+  useEffect(() => {
+    const listener = AppState.addEventListener('change', (s) =>
+      setActive(s === 'active'),
+    );
+    return () => listener.remove();
+  }, []);
+  useEffect(() => {
+    if (!loaded || !active) return;
+    function rollover() {
+      save(roll(current.current));
+    }
+    rollover();
+    const timer = setInterval(rollover, 15000);
+    return () => clearInterval(timer);
+  }, [active, loaded, save]);
+
+  const mode = log.mode;
+  const [startId, restart] = useState(0);
+  useEffect(() => {
+    setMotion(false);
+    if (!loaded || !active || mode === 'off') return;
+    let alive = true;
+    let listener: { remove(): void } | undefined;
+    async function start() {
+      report('connecting');
+      try {
+        const permitted =
+          !needsPermission || (await PermissionsAndroid.check(permission));
+        if (!alive) return;
+        if (!permitted) {
+          save(changeSource(current.current, 'off'));
+          report('denied');
+          return;
+        }
+        const available = hasSensor();
+        setHardware(available);
+        if (mode === 'motion') {
+          setMotion(true);
+          return;
+        }
+        if (!available || !native) {
+          report('unavailable');
+          return;
+        }
+        listener = native.addListener('stepReading', ({ raw }) => {
+          if (
+            !alive ||
+            !Number.isSafeInteger(raw) ||
+            raw < 0 ||
+            current.current.mode !== 'sensor'
+          )
+            return;
+          save(reading(current.current, raw));
+          report('counting');
+        });
+        report(native.startSteps() ? 'waiting' : 'unavailable');
+      } catch {
+        if (alive) report('unavailable');
+      }
+    }
+    void start();
+    return () => {
+      alive = false;
+      listener?.remove();
+      if (listener) native?.stopSteps?.();
+    };
+  }, [mode, startId, active, loaded, save]);
+
+  async function select(requested: Source) {
+    if (busy || !loaded) return;
     setBusy(true);
     try {
-      if (!enabled && Number(Platform.Version) >= 29 &&
-        await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.ACTIVITY_RECOGNITION) !== PermissionsAndroid.RESULTS.GRANTED) {
-        setMessage('Physical activity permission is needed to count steps.'); return;
+      if (
+        requested !== 'off' &&
+        needsPermission &&
+        !(await PermissionsAndroid.check(permission))
+      ) {
+        if (
+          (await PermissionsAndroid.request(permission)) !==
+          PermissionsAndroid.RESULTS.GRANTED
+        ) {
+          save(changeSource(current.current, 'off'));
+          report('denied');
+          return;
+        }
       }
-      await SecureStore.setItemAsync(consent, enabled ? 'no' : 'yes');
-      setMessage(''); setEnabled(!enabled);
-    } catch { setMessage('Step tracking could not be changed.'); }
-    finally { setBusy(false); }
+      const available = hasSensor();
+      setHardware(available);
+      const choice =
+        requested === 'sensor' && !available ? 'motion' : requested;
+      if (choice !== mode) save(changeSource(roll(current.current), choice));
+      else restart((n) => n + 1);
+      report(choice === 'off' ? 'off' : 'connecting');
+    } catch {
+      report('unavailable');
+    } finally {
+      setBusy(false);
+    }
   }
-  return <Context.Provider value={{ available, enabled, loaded, count, message, busy, toggle }}>{children}</Context.Provider>;
+  function setManual(value: number, day: string) {
+    const data = roll(current.current);
+    if (
+      !loaded ||
+      !Number.isSafeInteger(value) ||
+      value < 0 ||
+      value > 999999 ||
+      !data.days[day]
+    )
+      return;
+    save({
+      ...data,
+      days: { ...data.days, [day]: { ...data.days[day], manual: value } },
+    });
+  }
+  const onBatch = useCallback(
+    (n: number) => {
+      if (current.current.mode !== 'motion') return;
+      report('counting');
+      if (n > 0) {
+        const data = roll(current.current),
+          row = data.days[data.day];
+        save(replaceDay(data, { ...row, motion: row.motion + n }));
+      }
+    },
+    [save],
+  );
+  const onFail = useCallback(() => {
+    setMotion(false);
+    report('unavailable');
+  }, []);
+  return (
+    <Context.Provider
+      value={{
+        log,
+        status,
+        busy,
+        hardware,
+        warning,
+        select,
+        setManual,
+        reload: () => {
+          report('loading');
+          retry((n) => n + 1);
+        },
+      }}
+    >
+      {children}
+      {motion && active && mode === 'motion' && (
+        <MotionSteps onBatch={onBatch} onFail={onFail} />
+      )}
+    </Context.Provider>
+  );
 }
 
-export default function StepCounter() {
-  const state = useContext(Context);
-  const c = usePalette();
-  if (!state) return null;
-  const { available, enabled, loaded, count, message, busy, toggle } = state;
-  return <Pressable accessibilityRole="button" disabled={!available || !loaded || busy}
-    onPress={()=>void toggle()} style={{flex:1,padding:12,gap:5,borderRadius:18,backgroundColor:c.surface}}>
-    <View style={{flexDirection:'row',alignItems:'center',gap:6}}>
-      <Feather name="activity" size={17} color={c.accent}/>
-      <Text style={{color:c.ink,fontWeight:'700',fontSize:14}}>Steps today</Text>
-    </View>
-    <Text style={{color:c.ink,fontWeight:'900',fontSize:21}}>{!available?'—':enabled?count.toLocaleString():'Enable'}</Text>
-    <Text style={{color:c.muted,fontSize:12}}>{message||(!available?'No step sensor':enabled?'Tap to pause':'Tap to connect')}</Text>
-  </Pressable>;
+export default function StepCounter({ open }: { open: () => void }) {
+  const { log, status } = useSteps();
+  const c = usePalette(),
+    row = log.days[log.day];
+  const label =
+    status === 'loading'
+      ? 'Loading…'
+      : status === 'off'
+        ? 'Open tracker'
+        : status === 'counting'
+          ? log.mode === 'motion'
+            ? 'Motion estimate'
+            : 'Sensor connected'
+          : status === 'waiting' || status === 'connecting'
+            ? 'Connecting…'
+            : 'Check tracking';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={open}
+      style={{
+        flex: 1,
+        padding: 12,
+        gap: 5,
+        borderRadius: 18,
+        backgroundColor: c.surface,
+      }}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Feather name="activity" size={17} color={c.accent} />
+        <Text
+          style={{ color: c.ink, fontWeight: '700', fontSize: 14, flex: 1 }}
+        >
+          Steps today
+        </Text>
+        <Feather name="chevron-right" size={14} color={c.muted} />
+      </View>
+      <Text style={{ color: c.ink, fontWeight: '900', fontSize: 21 }}>
+        {status === 'loading' || status === 'error'
+          ? '—'
+          : total(row).toLocaleString()}
+      </Text>
+      <Text style={{ color: c.muted, fontSize: 12 }}>{label}</Text>
+    </Pressable>
+  );
 }
