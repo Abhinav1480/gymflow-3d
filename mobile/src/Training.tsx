@@ -1,17 +1,10 @@
-import {useTranslate,useLocale} from './language';
+import { IconKey, Target } from './design';
+import { useTrainingPalette } from './trainingUi';
+import { useTranslate, useLocale } from './language';
 import React, { useState } from 'react';
 import { Alert, Share, View, Text, Pressable } from 'react-native';
 import Trainer, { hasTrainerAnimation } from './Trainer';
-import {
-  Button,
-  Card,
-  Field,
-  Page,
-  Row,
-  T,
-  ThemeContext,
-  useColors,
-} from './trainingUi';
+import { Button, Card, Field, Page, Row, T, ThemeContext, useColors } from './trainingUi';
 import {
   alternatives,
   dateKey,
@@ -24,12 +17,7 @@ import {
   todayPlan,
   weekdays,
 } from './trainingModel';
-import type {
-  Exercise,
-  TrainingData,
-  TrainingProfile,
-  Routine,
-} from './trainingModel';
+import type { Exercise, TrainingData, TrainingProfile, Routine } from './trainingModel';
 import { Library } from './ExerciseLibrary';
 import { Live, Insights, Coach } from './trainingSessions';
 
@@ -49,15 +37,12 @@ type Picker = { type: 'add' | 'replace'; index?: number };
 export default function Training(props: TrainingProps) {
   return (
     <ThemeContext.Provider value={Boolean(props.light)}>
-      <Workspace
-        key={(props.view ?? 'workouts') + (props.muscle ?? '')}
-        {...props}
-      />
+      <Workspace key={(props.view ?? 'workouts') + (props.muscle ?? '')} {...props} />
     </ThemeContext.Provider>
   );
 }
 function Workspace({
-  initialOffset=0,
+  initialOffset = 0,
   data,
   onChange,
   view,
@@ -67,7 +52,8 @@ function Workspace({
   protein,
   notifications,
 }: TrainingProps) {
-  const tr=useTranslate(),locale=useLocale();
+  const tr = useTranslate(),
+    locale = useLocale();
   const [section, tab] = useState<'plan' | 'library' | 'session'>(
     view === 'session' ? 'session' : muscle ? 'library' : 'plan',
   );
@@ -104,8 +90,7 @@ function Workspace({
   function choose(e: Exercise) {
     if (!pick) return;
     const items = routine.items.slice();
-    if (pick.type === 'replace' && pick.index !== undefined)
-      items[pick.index] = prescription(e.id);
+    if (pick.type === 'replace' && pick.index !== undefined) items[pick.index] = prescription(e.id);
     else items.push(prescription(e.id));
     save({
       name: routine.items.length ? routine.name : 'Custom workout',
@@ -114,10 +99,12 @@ function Workspace({
     setPick(null);
     setEdit(null);
   }
+  const palette = useTrainingPalette();
   const nav = (
     <Row>
       <Button
         title="Planner"
+        icon="calendar"
         active={section === 'plan' && !detail}
         onPress={() => {
           tab('plan');
@@ -127,6 +114,7 @@ function Workspace({
       />
       <Button
         title="Library"
+        icon="grid"
         active={section === 'library' && !detail}
         onPress={() => {
           tab('library');
@@ -137,6 +125,7 @@ function Workspace({
       {data.active && (
         <Button
           title="Live session"
+          icon="play"
           active={section === 'session'}
           onPress={() => {
             setDetail(null);
@@ -147,8 +136,7 @@ function Workspace({
     </Row>
   );
   if (view === 'analytics') return <Insights data={data} />;
-  if (view === 'assistant')
-    return <Coach data={data} profile={profile} protein={protein} />;
+  if (view === 'assistant') return <Coach data={data} profile={profile} protein={protein} />;
   if (section === 'session' && data.active)
     return (
       <Live
@@ -167,15 +155,11 @@ function Workspace({
         <T kind="label">{detail.muscle.toUpperCase()}</T>
         <T kind="title">{detail.name}</T>
         <T kind="dim">
-          {detail.difficulty} · {detail.equipment.map(v=>tr(v)).join(' + ') || 'Bodyweight'}
+          {detail.difficulty} · {detail.equipment.map((v) => tr(v)).join(' + ') || 'Bodyweight'}
         </T>
         {hasTrainerAnimation(detail.id) &&
           (onDemo ? (
-            <Button
-              title="Explore in 3D"
-              active
-              onPress={() => onDemo(detail.id)}
-            />
+            <Button title="Explore in 3D" active onPress={() => onDemo(detail.id)} />
           ) : (
             <Trainer exercise={detail.id} compact />
           ))}
@@ -189,14 +173,12 @@ function Workspace({
         </Card>
         <Card>
           <T kind="h">Working muscles</T>
-          <T>{[detail.muscle, ...detail.secondary].map(v=>tr(v)).join(' · ')}</T>
+          <T>{[detail.muscle, ...detail.secondary].map((v) => tr(v)).join(' · ')}</T>
         </Card>
         <Row>
           <Button
             active={data.favorites.includes(detail.id)}
-            title={
-              data.favorites.includes(detail.id) ? '★ Saved' : '☆ Save exercise'
-            }
+            title={data.favorites.includes(detail.id) ? '★ Saved' : '☆ Save exercise'}
             onPress={() =>
               onChange({
                 ...data,
@@ -207,7 +189,7 @@ function Workspace({
             }
           />
           <Button
-            title={tr('Add to planner')+' · '+tr(weekdays[day])}
+            title={tr('Add to planner') + ' · ' + tr(weekdays[day])}
             onPress={() => {
               save({
                 name: routine.items.length ? routine.name : 'Custom workout',
@@ -231,17 +213,9 @@ function Workspace({
       <Library
         all={all}
         data={data}
-        header={
-          pick ? (
-            <Button title="‹ Back to planner" onPress={() => setPick(null)} />
-          ) : (
-            nav
-          )
-        }
+        header={pick ? <Button title="‹ Back to planner" onPress={() => setPick(null)} /> : nav}
         muscle={
-          pick?.type === 'replace'
-            ? lookup(routine.items[pick.index!].exerciseId)?.muscle
-            : muscle
+          pick?.type === 'replace' ? lookup(routine.items[pick.index!].exerciseId)?.muscle : muscle
         }
         onChoose={pick ? choose : setDetail}
         choosing={Boolean(pick)}
@@ -261,17 +235,27 @@ function Workspace({
     <Page scrollEnabled={!dragging}>
       {nav}
 
-      <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><T kind="title">Your week</T>{offset!==0&&<Button title="Today" onPress={()=>shift(-offset)}/>}</View>
-      <Row>
-        <Button title="‹ Week" onPress={() => shift(-7)} />
-        <T>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <T kind="title">Your week</T>
+        {offset !== 0 && <Button title="Today" onPress={() => shift(-offset)} />}
+      </View>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
+        }}
+      >
+        <IconKey c={palette} label="Previous week" name="chevron-left" onPress={() => shift(-7)} />
+        <T style={{ fontWeight: '700', textAlign: 'center' }}>
           {date.toLocaleDateString(locale, {
             month: 'long',
             year: 'numeric',
           })}
         </T>
-        <Button title="Week ›" onPress={() => shift(7)} />
-      </Row>
+        <IconKey c={palette} label="Next week" name="chevron-right" onPress={() => shift(7)} />
+      </View>
       <View style={{ flexDirection: 'row', gap: 3 }}>
         {weekdays.map((_, i) => {
           const d = offsetDate(i - ((day + 6) % 7), date);
@@ -304,39 +288,39 @@ function Workspace({
         />
       </Row>
       {weekly && data.exceptions[key] && (
-        <T kind="dim">
-          This date has a separate plan. Choose “This date” to see it.
-        </T>
+        <T kind="dim">This date has a separate plan. Choose “This date” to see it.</T>
       )}
       <Card>
-        <T kind="label">
-          {date
-            .toLocaleDateString(locale, { weekday: 'long' })
-            .toUpperCase()}
+        <T kind="label">{date.toLocaleDateString(locale, { weekday: 'long' }).toUpperCase()}</T>
+        <T kind="h" style={{ fontSize: 24 }}>
+          {routine.name}
         </T>
-        <T kind="h">{routine.name}</T>
         <T kind="dim">
           {routine.items.length
             ? routine.items.length +
-              ' '+tr('exercises')+' · ' +
+              ' ' +
+              tr('exercises') +
+              ' · ' +
               routine.items.reduce((sum, i) => sum + i.sets, 0) +
-              ' '+tr('Planned sets')
+              ' ' +
+              tr('Planned sets')
             : 'Keep this day open for recovery or build a routine.'}
         </T>
         <Row>
           {(routine.items.length > 0 || data.active) && (
             <Button
-              active
+              primary
+              icon="play"
               title={data.active ? 'Resume session' : 'Start session'}
               onPress={() => {
-                if (!data.active)
-                  onChange({ ...data, active: startSession(routine) });
+                if (!data.active) onChange({ ...data, active: startSession(routine) });
                 tab('session');
               }}
             />
           )}
           <Button
             title="Rename"
+            icon="edit-3"
             onPress={() => {
               setTitle(routine.name);
               setRename(!rename);
@@ -370,7 +354,7 @@ function Workspace({
             <MovementRow
               index={i}
               name={e.name}
-              summary={p.sets+' '+tr('Sets')+' × '+p.reps+' '+tr(e.unit)}
+              summary={p.sets + ' ' + tr('Sets') + ' × ' + p.reps + ' ' + tr(e.unit)}
               onOpen={() => setEdit(edit === i ? null : i)}
               onMove={(to) => reorder(i, to)}
               onDrag={setDragging}
@@ -386,28 +370,19 @@ function Workspace({
                   onSave={(sets, reps) => {
                     save({
                       ...routine,
-                      items: routine.items.map((v, j) =>
-                        i === j ? { ...v, sets, reps } : v,
-                      ),
+                      items: routine.items.map((v, j) => (i === j ? { ...v, sets, reps } : v)),
                     });
                     setEdit(null);
                   }}
                 />
                 <Row>
-                  <Button
-                    title="↑ Earlier"
-                    disabled={i === 0}
-                    onPress={() => reorder(i, i - 1)}
-                  />
+                  <Button title="↑ Earlier" disabled={i === 0} onPress={() => reorder(i, i - 1)} />
                   <Button
                     title="↓ Later"
                     disabled={i === routine.items.length - 1}
                     onPress={() => reorder(i, i + 1)}
                   />
-                  <Button
-                    title="Replace"
-                    onPress={() => setPick({ type: 'replace', index: i })}
-                  />
+                  <Button title="Replace" onPress={() => setPick({ type: 'replace', index: i })} />
                   <Button
                     title="Remove"
                     onPress={() => {
@@ -426,8 +401,9 @@ function Workspace({
       })}
       <Row>
         <Button
-          active
-          title="+ Exercise"
+          primary={!routine.items.length}
+          icon="plus"
+          title="Add exercise"
           onPress={() => setPick({ type: 'add' })}
         />
         <Button title="Templates" onPress={() => showTemplates(!templates)} />
@@ -444,20 +420,13 @@ function Workspace({
                 key={w}
                 disabled={day === j}
                 onPress={() => {
-                  const dest = offsetDate(
-                    ((j + 6) % 7) - ((day + 6) % 7),
-                    date,
-                  );
+                  const dest = offsetDate(((j + 6) % 7) - ((day + 6) % 7), date);
                   const apply = (moving: boolean) => {
                     if (weekly)
                       onChange({
                         ...data,
                         week: data.week.map((r, k) =>
-                          k === j
-                            ? routine
-                            : moving && k === day
-                              ? restDay()
-                              : r,
+                          k === j ? routine : moving && k === day ? restDay() : r,
                         ),
                       });
                     else
@@ -471,7 +440,7 @@ function Workspace({
                       });
                     setMove(false);
                   };
-                  Alert.alert(tr('Replace this plan?')+' · '+tr(w), tr(routine.name), [
+                  Alert.alert(tr('Replace this plan?') + ' · ' + tr(w), tr(routine.name), [
                     { text: tr('Cancel'), style: 'cancel' },
                     { text: tr('Copy'), onPress: () => apply(false) },
                     { text: tr('Move'), onPress: () => apply(true) },
@@ -539,37 +508,32 @@ function Workspace({
     </Page>
   );
 }
-function DateCell({
-  d,
-  active,
-  onPress,
-}: {
-  d: Date;
-  active: boolean;
-  onPress: () => void;
-}) {
-  const c = useColors(), locale=useLocale();
+function DateCell({ d, active, onPress }: { d: Date; active: boolean; onPress: () => void }) {
+  const c = useColors(),
+    locale = useLocale();
   return (
-    <Pressable
+    <Target
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={d.toLocaleDateString(locale,{weekday:'long',day:'numeric',month:'long'})}
+      accessibilityLabel={d.toLocaleDateString(locale, {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+      })}
       accessibilityState={{ selected: active }}
       style={{
         flex: 1,
         alignItems: 'center',
         borderRadius: 12,
         paddingVertical: 10,
-        backgroundColor: active ? c.accent : c.panel,
+        backgroundColor: active ? c.signal : c.panel,
       }}
     >
       <Text style={{ color: active ? c.bg : c.dim, fontSize: 11 }}>
-        {d.toLocaleDateString(locale,{weekday:'narrow'})}
+        {d.toLocaleDateString(locale, { weekday: 'narrow' })}
       </Text>
-      <Text style={{ color: active ? c.bg : c.text, fontWeight: '700' }}>
-        {d.getDate()}
-      </Text>
-    </Pressable>
+      <Text style={{ color: active ? c.bg : c.text, fontWeight: '700' }}>{d.getDate()}</Text>
+    </Target>
   );
 }
 function MovementRow({
@@ -589,28 +553,34 @@ function MovementRow({
   onDrag: (v: boolean) => void;
   dragging: boolean;
 }) {
-  const tr=useTranslate();
+  const tr = useTranslate();
   const c = useColors(),
     origin = React.useRef(0);
   return (
     <View
       style={{
-        height: 68,
+        minHeight: 68,
+        paddingVertical: 6,
         flexDirection: 'row',
         alignItems: 'center',
         borderBottomWidth: 1,
         borderColor: c.line,
       }}
     >
-      <Pressable
-        onPress={onOpen}
-        accessibilityRole="button"
-        style={{ flex: 1 }}
-      >
+      <Pressable onPress={onOpen} accessibilityRole="button" style={{ flex: 1 }}>
         <T style={{ fontWeight: '700' }}>{name}</T>
         <T kind="dim">{summary}</T>
       </Pressable>
       <View
+        accessible
+        accessibilityRole="adjustable"
+        accessibilityActions={[
+          { name: 'increment', label: 'Move down' },
+          { name: 'decrement', label: 'Move up' },
+        ]}
+        onAccessibilityAction={(e) =>
+          onMove(index + (e.nativeEvent.actionName === 'increment' ? 1 : -1))
+        }
         accessibilityLabel={tr('Drag to reorder')}
         onStartShouldSetResponder={() => true}
         onResponderTerminationRequest={() => false}
@@ -619,9 +589,7 @@ function MovementRow({
           onDrag(true);
         }}
         onResponderRelease={(e) => {
-          onMove(
-            index + Math.round((e.nativeEvent.pageY - origin.current) / 82),
-          );
+          onMove(index + Math.round((e.nativeEvent.pageY - origin.current) / 82));
           onDrag(false);
         }}
         onResponderTerminate={() => onDrag(false)}
@@ -647,7 +615,9 @@ function Editor({
     [r, sr] = useState(String(reps));
   return (
     <>
-      <T kind="dim">{'Sets'} / {unit === 'sec' ? 'seconds' : 'repetitions'}</T>
+      <T kind="dim">
+        {'Sets'} / {unit === 'sec' ? 'seconds' : 'repetitions'}
+      </T>
       <Row>
         <Field
           value={s}
@@ -666,12 +636,7 @@ function Editor({
         <Button
           title="Apply"
           disabled={
-            !/^\d+$/.test(s) ||
-            +s < 1 ||
-            +s > 20 ||
-            !/^\d+$/.test(r) ||
-            +r < 1 ||
-            +r > 3600
+            !/^\d+$/.test(s) || +s < 1 || +s > 20 || !/^\d+$/.test(r) || +r < 1 || +r > 3600
           }
           onPress={() => onSave(+s, +r)}
         />

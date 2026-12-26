@@ -1,38 +1,14 @@
-import {dark} from './ui';
+import { Action, bright, dark, Input, Surface, typography, useLayout } from './design';
+import Feather from '@expo/vector-icons/Feather';
 import * as Haptics from 'expo-haptics';
-import {useTranslate} from './language';
+import { useTranslate } from './language';
 import React, { createContext, useContext } from 'react';
-import {
-  Text,
-  View,
-  Pressable,
-  TextInput,
-  ScrollView,
-  StyleSheet,
-} from 'react-native';
-import type { TextInputProps, TextStyle } from 'react-native';
+import { Text, View, ScrollView, type TextInputProps, type TextStyle } from 'react-native';
 export const ThemeContext = createContext(false);
+export const useTrainingPalette = () => (useContext(ThemeContext) ? bright : dark);
 export function useColors() {
-  const light = useContext(ThemeContext);
-  return light
-    ? {
-        bg: '#f5f6ef',
-        panel: '#fff',
-        text: '#141a13',
-        dim: '#515a50',
-        line: '#cbd2c6',
-        accent: '#456100',
-        chip: '#e6efd7',
-      }
-    : {
-        bg: dark.bg,
-        panel: dark.surface,
-        text: '#f5f7f1',
-        dim: '#a7abb4',
-        line: '#2b2d31',
-        accent: dark.accent,
-        chip: '#293419',
-      };
+  const c = useTrainingPalette();
+  return { ...c, panel: c.surface, text: c.ink, dim: c.muted, accent: c.signal, chip: c.tinted };
 }
 export function T({
   children,
@@ -50,13 +26,18 @@ export function T({
     label = kind === 'label';
   return (
     <Text
+      accessibilityRole={title ? 'header' : undefined}
       style={[
-        {
-          color: label ? c.accent : kind === 'dim' ? c.dim : c.text,
-          fontSize: title ? 32 : h ? 20 : label ? 11 : 15,
-          fontWeight: title || h ? '800' : label ? '700' : '400',
-          letterSpacing: label ? 1.4 : title ? -1 : 0,
-        },
+        title
+          ? typography.title
+          : h
+            ? typography.h
+            : label
+              ? typography.label
+              : kind === 'dim'
+                ? typography.small
+                : typography.body,
+        { color: label ? c.signal : kind === 'dim' ? c.dim : c.text, flexShrink: 1 },
         style,
       ]}
     >
@@ -68,36 +49,32 @@ export function Button({
   title,
   onPress,
   active = false,
-  disabled = false,
+  disabled,
+  icon,
+  primary,
 }: {
   title: string;
   onPress: () => void;
   active?: boolean;
   disabled?: boolean;
+  primary?: boolean;
+  icon?: React.ComponentProps<typeof Feather>['name'];
 }) {
-  const c = useColors();
+  const c = useTrainingPalette();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled, selected: active }}
+    <Action
+      c={c}
+      compact={!primary}
+      primary={primary}
+      selected={primary ? undefined : active}
+      title={title}
+      icon={icon}
       disabled={disabled}
-      onPress={()=>{void Haptics.selectionAsync().catch(()=>{});onPress()}}
-      style={({ pressed }) => ({
-        borderRadius: 24,
-        borderWidth: 0,
-        borderColor: active ? c.accent : c.line,
-        backgroundColor: active ? c.accent : c.line,
-        paddingHorizontal: 13,
-        paddingVertical: 10,
-        minHeight: 44,
-        justifyContent: 'center',
-        transform:[{scale:pressed?.96:1}],opacity: disabled ? 0.4 : pressed ? 0.7 : 1,
-      })}
-    >
-      <T style={{ color: active ? (c.accent==='#456100'?'white':dark.accentInk) : c.text, fontWeight: '600' }}>
-        {title}
-      </T>
-    </Pressable>
+      onPress={() => {
+        void Haptics.selectionAsync().catch(() => {});
+        onPress();
+      }}
+    />
   );
 }
 export function Row({ children }: { children: React.ReactNode }) {
@@ -115,54 +92,28 @@ export function Row({ children }: { children: React.ReactNode }) {
   );
 }
 export function Card({ children }: { children: React.ReactNode }) {
-  const c = useColors();
-  return (
-    <View
-      style={{
-        backgroundColor: c.panel,
-        borderRadius: 18,
-        padding: 16,
-        gap: 10,
-        borderWidth: 0,
-        borderColor: c.line,
-      }}
-    >
-      {children}
-    </View>
-  );
+  return <Surface c={useTrainingPalette()}>{children}</Surface>;
 }
 export function Field(props: TextInputProps) {
-  const tr=useTranslate();
-  const c = useColors();
-  return (
-    <TextInput
-      {...props}
-      placeholder={tr(props.placeholder) as string | undefined}
-      accessibilityLabel={tr(props.accessibilityLabel ?? props.placeholder) as string|undefined}
-      placeholderTextColor={c.dim}
-      style={[
-        {
-          color: c.text,
-          backgroundColor: c.bg,
-          borderColor: c.line,
-          borderWidth: 0,
-          borderRadius: 10,
-          padding: 10,
-          minHeight: 44,
-        },
-        props.style,
-      ]}
-    />
-  );
+  return <Input c={useTrainingPalette()} {...props} />;
 }
-export function Page({ children, scrollEnabled = true }: { children: React.ReactNode; scrollEnabled?:boolean }) {
-  const c = useColors();
+export function Page({
+  children,
+  scrollEnabled = true,
+}: {
+  children: React.ReactNode;
+  scrollEnabled?: boolean;
+}) {
+  const c = useTrainingPalette(),
+    { page } = useLayout();
   return (
     <ScrollView
+      style={{ flex: 1, backgroundColor: c.bg }}
       scrollEnabled={scrollEnabled}
       keyboardShouldPersistTaps="handled"
-      style={{ flex: 1, backgroundColor: c.bg }}
-      contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 56 }}
+      keyboardDismissMode="on-drag"
+      automaticallyAdjustKeyboardInsets
+      contentContainerStyle={page}
     >
       {children}
     </ScrollView>

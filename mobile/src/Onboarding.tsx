@@ -1,15 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, Image } from 'react-native';
-import {
-  Page,
-  Field,
-  Title,
-  Label,
-  Choices,
-  Button,
-  Body,
-  usePalette,
-} from './ui';
+import { Page, Field, Title, Label, Choices, Button, Body, usePalette } from './ui';
 import { defaultProfile, type Profile } from './storage';
 import { weekdays } from './trainingModel';
 export default function Onboarding({
@@ -21,7 +12,14 @@ export default function Onboarding({
   onDone: (p: Profile) => void;
   onBack?: () => void;
 }) {
-  const [p, set] = useState<Profile>(initial ? {...initial, experience: initial.experience === 'Experienced' ? 'Advanced' : initial.experience} : defaultProfile),
+  const [p, set] = useState<Profile>(
+      initial
+        ? {
+            ...initial,
+            experience: initial.experience === 'Experienced' ? 'Advanced' : initial.experience,
+          }
+        : defaultProfile,
+    ),
     [step, go] = useState(0);
   const c = usePalette();
   function field<K extends keyof Profile>(k: K, value: Profile[K]) {
@@ -31,8 +29,8 @@ export default function Onboarding({
     field(k, p[k].includes(v) ? p[k].filter((x) => x !== v) : [...p[k], v]);
   }
   return (
-    <Page>
-      <Label>GYMFLOW / TRAINING PROFILE</Label>
+    <Page key={step}>
+      <Label>GYMFLOW 3D / STEP {step + 1} OF 3</Label>
       <View style={{ flexDirection: 'row', gap: 6 }}>
         {[0, 1, 2].map((n) => (
           <View
@@ -41,7 +39,7 @@ export default function Onboarding({
               flex: 1,
               height: 4,
               borderRadius: 2,
-              backgroundColor: n <= step ? c.accent : c.line,
+              backgroundColor: n <= step ? c.signal : c.line,
             }}
           />
         ))}
@@ -53,14 +51,10 @@ export default function Onboarding({
           style={{ width: '100%', height: 145, borderRadius: 18 }}
         />
       )}
-      <Title>
-        {['Meet your coach.', 'Your training space.', 'Set your rhythm.'][step]}
-      </Title>
+      <Title>{['Meet your coach.', 'Your training space.', 'Set your rhythm.'][step]}</Title>
       {step === 0 ? (
         <>
-          <Body>
-            Choose your current experience. Your coach will plan practice days, time for recovery and a gradual path forward.
-          </Body>
+          <Body>Choose your experience and goals to personalize your training week.</Body>
           <Label>YOUR NAME</Label>
           <Field
             placeholder="First name"
@@ -112,13 +106,7 @@ export default function Onboarding({
           />
           <Label>PREFERRED ACTIVITIES</Label>
           <Choices
-            options={[
-              'Strength',
-              'Walking',
-              'Cycling',
-              'Mobility',
-              'Team sports',
-            ]}
+            options={['Strength', 'Walking', 'Cycling', 'Mobility', 'Team sports']}
             selected={p.activities}
             toggle={(v) => pick('activities', v)}
           />
@@ -137,12 +125,7 @@ export default function Onboarding({
             selected={p.days.map((d) => weekdays[d])}
             toggle={(v) => {
               const d = weekdays.indexOf(v);
-              field(
-                'days',
-                p.days.includes(d)
-                  ? p.days.filter((a) => a !== d)
-                  : [...p.days, d],
-              );
+              field('days', p.days.includes(d) ? p.days.filter((a) => a !== d) : [...p.days, d]);
             }}
           />
           <Label>SESSION LENGTH</Label>
@@ -159,31 +142,19 @@ export default function Onboarding({
             placeholder="Movements you need to avoid"
           />
           <Body>
-            Leave space for recovery. If a movement hurts or makes you dizzy,
-            stop and check in with a trusted adult or qualified professional.
+            Leave space for recovery. If a movement hurts or makes you dizzy, stop and check in with
+            a trusted adult or qualified professional.
           </Body>
         </>
       )}
       <Button
-        title={
-          step === 2
-            ? initial
-              ? 'Save profile'
-              : 'Open my dashboard'
-            : 'Continue'
-        }
+        title={step === 2 ? (initial ? 'Save profile' : 'Open my dashboard') : 'Continue'}
         icon="arrow-right"
         disabled={!p.name.trim()}
-        onPress={() =>
-          step < 2 ? go(step + 1) : onDone({ ...p, name: p.name.trim() })
-        }
+        onPress={() => (step < 2 ? go(step + 1) : onDone({ ...p, name: p.name.trim() }))}
       />
       {(step > 0 || onBack) && (
-        <Button
-          secondary
-          title="Back"
-          onPress={() => (step ? go(step - 1) : onBack?.())}
-        />
+        <Button secondary title="Back" onPress={() => (step ? go(step - 1) : onBack?.())} />
       )}
     </Page>
   );

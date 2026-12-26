@@ -1,3 +1,5 @@
+import { IconKey } from '../design';
+import { useTrainingPalette } from '../trainingUi';
 import { useTranslate, useLocale } from '../language';
 import React, { useState } from 'react';
 import { Alert, Image, Linking, View } from 'react-native';
@@ -16,14 +18,7 @@ import {
   totalNutrients,
   validGrams,
 } from './model';
-import type {
-  Entry,
-  Food,
-  Meal,
-  Nutrition,
-  Portion,
-  WellnessState,
-} from './model';
+import type { Entry, Food, Meal, Nutrition, Portion, WellnessState } from './model';
 const format = (v: number) => String(Math.round(v * 10) / 10);
 const nutrientLabel = {
   protein: 'Protein',
@@ -37,44 +32,45 @@ const nutrientLabel = {
   calcium: 'Calcium',
   vitaminC: 'Vitamin C',
 };
-type Mode =
-  | 'diary'
-  | 'search'
-  | 'custom'
-  | 'recipe'
-  | 'barcode'
-  | 'photo'
-  | 'portion'
-  | 'meal';
+type Mode = 'diary' | 'search' | 'custom' | 'recipe' | 'barcode' | 'photo' | 'portion' | 'meal';
 type Props = {
   value: WellnessState;
   onChange: (v: WellnessState) => void;
   startPhoto?: boolean;
 };
-export function DateNav({
-  day,
-  setDay,
-}: {
-  day: string;
-  setDay: (d: string) => void;
-}) {
-  const locale = useLocale();
+export function DateNav({ day, setDay }: { day: string; setDay: (d: string) => void }) {
+  const locale = useLocale(),
+    palette = useTrainingPalette();
   return (
-    <Row>
-      <Button title="Previous day" onPress={() => setDay(offsetDay(day, -1))} />
-      <T>
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        justifyContent: 'space-between',
+      }}
+    >
+      <IconKey
+        c={palette}
+        name="chevron-left"
+        label="Previous day"
+        onPress={() => setDay(offsetDay(day, -1))}
+      />
+      <T style={{ fontWeight: '700', textAlign: 'center' }}>
         {new Date(day + 'T12:00:00').toLocaleDateString(locale, {
           month: 'short',
           day: 'numeric',
           year: 'numeric',
         })}
       </T>
-      <Button
-        title="Next day"
+      <IconKey
+        c={palette}
+        name="chevron-right"
+        label="Next day"
         disabled={day >= localDate()}
         onPress={() => setDay(offsetDay(day, 1))}
       />
-    </Row>
+    </View>
   );
 }
 export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
@@ -97,9 +93,7 @@ export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
     entries = value.entries.filter((e) => e.date === date),
     nutrition = totalNutrients(entries);
   const recent = Array.from(
-    new Map(
-      [...value.entries].reverse().map((e) => [e.food.id, e.food]),
-    ).values(),
+    new Map([...value.entries].reverse().map((e) => [e.food.id, e.food])).values(),
   ).slice(0, 6);
   const search = all.filter(
     (f) =>
@@ -135,8 +129,7 @@ export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
       meal,
     };
     const foods =
-      /^(barcode|label)-/.test(selected.id) &&
-      !all.some((f) => f.id === selected.id)
+      /^(barcode|label)-/.test(selected.id) && !all.some((f) => f.id === selected.id)
         ? [...value.foods, selected]
         : value.foods;
     onChange({
@@ -163,14 +156,8 @@ export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
       const raw = data[key]?.trim();
       if (!raw) continue;
       const n = Number(raw);
-      if (
-        !Number.isFinite(n) ||
-        n < 0 ||
-        (nutrientUnits[key] === 'g' && n > 100)
-      ) {
-        setError(
-          'Enter a valid per-100 g value for ' + nutrientLabel[key] + '.',
-        );
+      if (!Number.isFinite(n) || n < 0 || (nutrientUnits[key] === 'g' && n > 100)) {
+        setError('Enter a valid per-100 g value for ' + nutrientLabel[key] + '.');
         return;
       }
       per100[key] = n;
@@ -212,12 +199,7 @@ export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
   const mealSelector = (
     <Row>
       {meals.map((m) => (
-        <Button
-          key={m}
-          title={m}
-          active={meal === m}
-          onPress={() => setMeal(m)}
-        />
+        <Button key={m} title={m} active={meal === m} onPress={() => setMeal(m)} />
       ))}
     </Row>
   );
@@ -241,54 +223,44 @@ export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
   return (
     <Page>
       <T kind="title">{title}</T>
-      {mode !== 'diary' && (
-        <Button title="Back to diary" onPress={() => change('diary')} />
-      )}
+      {mode !== 'diary' && <Button title="Back to diary" onPress={() => change('diary')} />}
       {!!error && <T>{error}</T>}
       {mode === 'diary' && (
         <>
           <DateNav day={date} setDay={setDate} />
           <Button
-            active
+            primary
+            icon="camera"
             title="Scan food · Photo / Barcode / Label"
             onPress={() => change('photo')}
           />
-          {value.entries.some((e) => e.food.scanNote) && (
-            <Card>
-              <T kind="h">Scan history</T>
-              {foodButtons(
-                [
-                  ...new Map(
-                    [...value.entries]
-                      .reverse()
-                      .filter((e) => e.food.scanNote)
-                      .map((e) => [e.food.id, e.food]),
-                  ).values(),
-                ].slice(0, 6),
-                choose,
-              )}
-            </Card>
-          )}
           <Card>
             <T kind="label">DAILY SUMMARY</T>
-            <T kind="title">
-              {nutrition.protein === undefined
-                ? entries.length
-                  ? 'Unavailable'
-                  : '0 g'
-                : format(nutrition.protein) + ' g'}
-            </T>
-            <T>
-              {tr('Estimated protein')} · {tr('Food entries')} {entries.length}
-            </T>
-            <T kind="dim">
-              Different foods bring different nutrients. Record portions that
-              reflect what you ate.
-            </T>
+            <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+              {(['protein', 'fiber'] as const).map((key) => (
+                <View key={key} style={{ flexGrow: 1, minWidth: 90, gap: 4 }}>
+                  <T kind="title">
+                    {nutrition[key] === undefined
+                      ? entries.length
+                        ? '—'
+                        : '0 g'
+                      : format(nutrition[key]) + ' g'}
+                  </T>
+                  <T kind="dim">{key === 'protein' ? 'Estimated protein' : 'Fiber'}</T>
+                </View>
+              ))}
+              <View style={{ flexGrow: 1, minWidth: 76, gap: 4 }}>
+                <T kind="title">{entries.length}</T>
+                <T kind="dim">Food entries</T>
+              </View>
+            </View>
+            {!entries.length && (
+              <T kind="dim">No foods logged for this day. Scan a meal or add it by hand.</T>
+            )}
           </Card>
           <Row>
             <Button
-              active
+              icon="plus"
               title="Add food"
               onPress={() => {
                 setQuery('');
@@ -297,6 +269,7 @@ export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
             />
             <Button
               title="Saved meals"
+              icon="bookmark"
               onPress={() => {
                 setName('');
                 change('meal');
@@ -314,6 +287,22 @@ export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
               }}
             />
           </Row>
+          {value.entries.some((e) => e.food.scanNote) && (
+            <Card>
+              <T kind="h">Scan history</T>
+              {foodButtons(
+                [
+                  ...new Map(
+                    [...value.entries]
+                      .reverse()
+                      .filter((e) => e.food.scanNote)
+                      .map((e) => [e.food.id, e.food]),
+                  ).values(),
+                ].slice(0, 6),
+                choose,
+              )}
+            </Card>
+          )}
           {meals.map((m) => {
             const items = entries.filter((e) => e.meal === m);
             if (!items.length) return null;
@@ -327,15 +316,10 @@ export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
                       {format(e.grams)} {e.food.unit ?? 'g'} ·{' '}
                       {e.food.per100.protein === undefined
                         ? 'protein unknown'
-                        : format((e.food.per100.protein * e.grams) / 100) +
-                          ' g ' +
-                          tr('Protein')}
+                        : format((e.food.per100.protein * e.grams) / 100) + ' g ' + tr('Protein')}
                     </T>
                     <Row>
-                      <Button
-                        title="Edit portion"
-                        onPress={() => choose(e.food, e)}
-                      />
+                      <Button title="Edit portion" onPress={() => choose(e.food, e)} />
                       <Button
                         title="Remove"
                         onPress={() =>
@@ -347,9 +331,7 @@ export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
                               onPress: () =>
                                 onChange({
                                   ...value,
-                                  entries: value.entries.filter(
-                                    (item) => item.id !== e.id,
-                                  ),
+                                  entries: value.entries.filter((item) => item.id !== e.id),
                                 }),
                             },
                           ])
@@ -361,14 +343,6 @@ export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
               </Card>
             );
           })}
-          {!entries.length && (
-            <Card>
-              <T kind="h">Your first entry</T>
-              <T kind="dim">
-                Choose a food or scan a package, then confirm your serving.
-              </T>
-            </Card>
-          )}
           {entries.length > 0 && (
             <Card>
               <T kind="h">Nutrient estimates</T>
@@ -408,11 +382,7 @@ export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
               }}
             />
           </Row>
-          <Field
-            placeholder="Search foods or recipes"
-            value={query}
-            onChangeText={setQuery}
-          />
+          <Field placeholder="Search foods or recipes" value={query} onChangeText={setQuery} />
           {!query && recent.length > 0 && (
             <Card>
               <T kind="h">Recently logged</T>
@@ -424,9 +394,7 @@ export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
             {shown.length ? (
               foodButtons(shown, choose)
             ) : (
-              <T kind="dim">
-                No matches. Try another name or create a custom food.
-              </T>
+              <T kind="dim">No matches. Try another name or create a custom food.</T>
             )}
           </Card>
         </>
@@ -446,20 +414,16 @@ export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
             {!!selected.scanNote && (
               <>
                 <T>{selected.scanNote}</T>
-                <T>
-                  Estimates per 100 {selected.unit ?? 'g'} · Check the package
-                </T>
+                <T>Estimates per 100 {selected.unit ?? 'g'} · Check the package</T>
                 {nutrients.map((k) =>
                   selected.per100[k] !== undefined ? (
                     <T key={k}>
-                      {nutrientLabel[k]} · {format(selected.per100[k]!)}{' '}
-                      {nutrientUnits[k]}
+                      {nutrientLabel[k]} · {format(selected.per100[k]!)} {nutrientUnits[k]}
                     </T>
                   ) : null,
                 )}
                 <T kind="dim">
-                  Missing values are unknown. Check the original label for
-                  allergens.
+                  Missing values are unknown. Check the original label for allergens.
                 </T>
                 <Button
                   title="Correct food"
@@ -470,15 +434,9 @@ export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
                 />
               </>
             )}
-            {!!selected.serving && (
-              <T>Reference serving · {selected.serving}</T>
-            )}
-            {!!selected.ingredientText && (
-              <T>Ingredients · {selected.ingredientText}</T>
-            )}
-            {!!selected.allergens && (
-              <T>Declared allergens · {selected.allergens}</T>
-            )}
+            {!!selected.serving && <T>Reference serving · {selected.serving}</T>}
+            {!!selected.ingredientText && <T>Ingredients · {selected.ingredientText}</T>}
+            {!!selected.allergens && <T>Declared allergens · {selected.allergens}</T>}
             {queue.length > 0 && <T>Next · {queue[0].name}</T>}
             {!!selected.url && (
               <Button
@@ -492,15 +450,13 @@ export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
             )}
             {!!selected.ingredients && (
               <T>
-                {selected.ingredients
-                  .map((p) => format(p.grams) + ' g ' + p.food.name)
-                  .join(' · ')}
+                {selected.ingredients.map((p) => format(p.grams) + ' g ' + p.food.name).join(' · ')}
               </T>
             )}
             <T>Portion ({selected.unit ?? 'g'})</T>
             <T kind="dim">
-              Check the unit against the package before logging. For a mixed
-              dish, choose a matching recipe or add the ingredients separately.
+              Check the unit against the package before logging. For a mixed dish, choose a matching
+              recipe or add the ingredients separately.
             </T>
             <Field
               keyboardType="decimal-pad"
@@ -510,16 +466,10 @@ export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
             />
             {valid &&
               nutrients
-                .filter(
-                  (k) =>
-                    k !== 'protein' &&
-                    k !== 'fiber' &&
-                    selected.per100[k] !== undefined,
-                )
+                .filter((k) => k !== 'protein' && k !== 'fiber' && selected.per100[k] !== undefined)
                 .map((k) => (
                   <T key={k}>
-                    {nutrientLabel[k]} ·{' '}
-                    {format((selected.per100[k]! * number) / 100)}{' '}
+                    {nutrientLabel[k]} · {format((selected.per100[k]! * number) / 100)}{' '}
                     {nutrientUnits[k]}
                   </T>
                 ))}
@@ -536,21 +486,18 @@ export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
                 </T>
               ))}
               <T kind="dim">
-                These estimates cover the portion you entered. A photo cannot
-                measure the serving or identify every ingredient.
+                These estimates cover the portion you entered. A photo cannot measure the serving or
+                identify every ingredient.
               </T>
               <T>
-                {selected.per100.protein !== undefined &&
-                selected.per100.protein >= 8
+                {selected.per100.protein !== undefined && selected.per100.protein >= 8
                   ? 'For a meal, try pairing this with rice or roti and a vegetable or fruit you enjoy.'
-                  : selected.per100.fiber !== undefined &&
-                      selected.per100.fiber >= 3
+                  : selected.per100.fiber !== undefined && selected.per100.fiber >= 3
                     ? 'Try this alongside a protein food you enjoy, such as curd, tofu, eggs or dal.'
                     : 'For a meal, you could add dal or beans for protein and fiber, or pair this with curd and fruit.'}
               </T>
               <T kind="dim">
-                Choose portions that fit your appetite. A snack can be just one
-                food.
+                Choose portions that fit your appetite. A snack can be just one food.
               </T>
             </Card>
           )}
@@ -565,16 +512,8 @@ export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
       )}
       {mode === 'custom' && (
         <Card>
-          <Field
-            placeholder="Food name"
-            maxLength={120}
-            value={name}
-            onChangeText={setName}
-          />
-          <T>
-            Copy the values per 100 g from the label. Leave unavailable
-            nutrients blank.
-          </T>
+          <Field placeholder="Food name" maxLength={120} value={name} onChangeText={setName} />
+          <T>Copy the values per 100 g from the label. Leave unavailable nutrients blank.</T>
           {nutrients.map((k) => (
             <View key={k}>
               <T>
@@ -594,21 +533,9 @@ export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
       {mode === 'recipe' && (
         <>
           <Card>
-            <Field
-              placeholder="Recipe name"
-              maxLength={120}
-              value={name}
-              onChangeText={setName}
-            />
-            <T>
-              Add weighed ingredients, then enter the weight of the finished
-              dish.
-            </T>
-            <Field
-              placeholder="Search ingredients"
-              value={query}
-              onChangeText={setQuery}
-            />
+            <Field placeholder="Recipe name" maxLength={120} value={name} onChangeText={setName} />
+            <T>Add weighed ingredients, then enter the weight of the finished dish.</T>
+            <Field placeholder="Search ingredients" value={query} onChangeText={setQuery} />
             {foodButtons(
               shown.filter((f) => !f.ingredients && f.unit !== 'ml'),
               setRecipeFood,
@@ -623,9 +550,7 @@ export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
             <Button
               title="Add ingredient"
               disabled={!valid}
-              onPress={() =>
-                setParts([...parts, { food: recipeFood, grams: number }])
-              }
+              onPress={() => setParts([...parts, { food: recipeFood, grams: number }])}
             />
           </Card>
           <Card>
@@ -642,9 +567,7 @@ export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
                   ' · ' +
                   tr('Remove')
                 }
-                onPress={() =>
-                  setParts(parts.filter((_, index) => index !== i))
-                }
+                onPress={() => setParts(parts.filter((_, index) => index !== i))}
               />
             ))}
             <Field
@@ -664,12 +587,7 @@ export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
             <T kind="h">
               {tr('Save meal')} · {tr(meal)}
             </T>
-            <Field
-              placeholder="Meal name"
-              maxLength={120}
-              value={name}
-              onChangeText={setName}
-            />
+            <Field placeholder="Meal name" maxLength={120} value={name} onChangeText={setName} />
             <Button
               title="Save meal from this day"
               disabled={!name.trim() || !entries.some((e) => e.meal === meal)}
@@ -696,14 +614,7 @@ export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
               <T kind="h">{m.name}</T>
               <T kind="dim">
                 {m.portions
-                  .map(
-                    (p) =>
-                      p.grams +
-                      ' ' +
-                      (p.food.unit ?? 'g') +
-                      ' ' +
-                      tr(p.food.name),
-                  )
+                  .map((p) => p.grams + ' ' + (p.food.unit ?? 'g') + ' ' + tr(p.food.name))
                   .join(' · ')}
               </T>
               <Row>

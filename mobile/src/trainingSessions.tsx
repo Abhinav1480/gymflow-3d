@@ -1,18 +1,10 @@
-import {useTranslate,useLocale} from './language';
+import { Target, Progress, typography } from './design';
+import { useTranslate, useLocale } from './language';
 import React, { useEffect, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import * as Speech from 'expo-speech';
 import Trainer, { hasTrainerAnimation } from './Trainer';
-import {
-  Button,
-  Card,
-  Field,
-  Page,
-  Row,
-  T,
-  durationText,
-  useColors,
-} from './trainingUi';
+import { Button, Card, Field, Page, Row, T, durationText, useColors } from './trainingUi';
 import {
   alternatives,
   assistantAnswer,
@@ -27,12 +19,7 @@ import {
   resumeSession,
   sessionItem,
 } from './trainingModel';
-import type {
-  Session,
-  SessionItem,
-  TrainingData,
-  TrainingProfile,
-} from './trainingModel';
+import type { Session, SessionItem, TrainingData, TrainingProfile } from './trainingModel';
 import { Library } from './ExerciseLibrary';
 import { cancelRestEnd, scheduleRestEnd } from './wellness/notifications';
 import type { Preferences } from './wellness/model';
@@ -59,7 +46,8 @@ export function Live({
   profile: TrainingProfile;
   notifications?: Preferences;
 }) {
-  const tr=useTranslate(), locale=useLocale();
+  const tr = useTranslate(),
+    locale = useLocale();
   const s = data.active!,
     item = s.items[s.current],
     all = [...exercises, ...data.custom],
@@ -80,23 +68,19 @@ export function Live({
     setReps(String(item?.reps ?? 8));
     setWeight('0');
     setEdit(null);
-    if (spoken && e) Speech.speak(tr(e.name) + '. ' + tr(e.cue),{language:locale});
+    if (spoken && e) Speech.speak(tr(e.name) + '. ' + tr(e.cue), { language: locale });
     return () => {
       void Speech.stop();
     };
-  }, [s.current, item?.exerciseId, spoken,locale]);
+  }, [s.current, item?.exerciseId, spoken, locale]);
   const paused = s.runningSince === null,
-    remaining = paused
-      ? s.remainingRest
-      : Math.max(0, (s.restUntil ?? 0) - now),
+    remaining = paused ? s.remainingRest : Math.max(0, (s.restUntil ?? 0) - now),
     timerId = 'rest-' + s.id;
   const update = (next: Session) => {
-    if (next.restUntil !== s.restUntil)
-      syncRestTimer(timerId, next.restUntil, notifications);
+    if (next.restUntil !== s.restUntil) syncRestTimer(timerId, next.restUntil, notifications);
     onChange({ ...data, active: next });
   };
-  const replaceItem = (v: SessionItem) =>
-    s.items.map((i, j) => (j === s.current ? v : i));
+  const replaceItem = (v: SessionItem) => s.items.map((i, j) => (j === s.current ? v : i));
   function next(skip: boolean) {
     update({
       ...s,
@@ -124,8 +108,7 @@ export function Live({
     update({
       ...s,
       items: replaceItem({ ...item, records }),
-      restUntil:
-        edit === null && restLength > 0 ? at + restLength * 1000 : s.restUntil,
+      restUntil: edit === null && restLength > 0 ? at + restLength * 1000 : s.restUntil,
     });
     setEdit(null);
     clock(at);
@@ -145,9 +128,7 @@ export function Live({
             onChange({
               ...data,
               active: null,
-              history: numberOfSets(s)
-                ? [finishSession(s), ...data.history]
-                : data.history,
+              history: numberOfSets(s) ? [finishSession(s), ...data.history] : data.history,
             });
             onExit();
           },
@@ -186,6 +167,7 @@ export function Live({
       <Row>
         <Button title="‹ Planner" onPress={onExit} />
         <Button
+          icon={paused ? 'play' : 'pause'}
           title={paused ? 'Resume' : 'Pause'}
           active={paused}
           onPress={() => {
@@ -193,40 +175,52 @@ export function Live({
             update(paused ? resumeSession(s) : pauseSession(s));
           }}
         />
-        <Button title="End" onPress={end} />
+        <Button title="End" icon="square" onPress={end} />
       </Row>
-      <T kind="label">
-        {paused ? 'PAUSED' : 'LIVE SESSION'} / {durationText(elapsed(s, now))}
-      </T>
-      {remaining>0&&<Row><T kind="title">{durationText(remaining)}</T><Button title="End rest" onPress={()=>update({...s,restUntil:null,remainingRest:0})}/></Row>}
-      <T kind="title">{e?.name ?? 'Session review'}</T>
-      <T kind="dim">
-        {s.name} · {numberOfSets(s)} sets logged
-      </T>
+      <Card>
+        <T kind="label">
+          {paused ? 'PAUSED' : 'LIVE SESSION'} / {durationText(elapsed(s, now))}
+        </T>
+        {remaining > 0 && (
+          <Row>
+            <T kind="title">{durationText(remaining)}</T>
+            <Button
+              title="End rest"
+              onPress={() => update({ ...s, restUntil: null, remainingRest: 0 })}
+            />
+          </Row>
+        )}
+        <T kind="title">{e?.name ?? 'Session review'}</T>
+        <T kind="dim">
+          {s.name} · {numberOfSets(s)} sets logged
+        </T>
+      </Card>
       {e && item ? (
         <>
-          <View style={{flexDirection:'row',gap:4}}>{s.items.map((part,i)=><View key={i} style={{flex:1,height:4,backgroundColor:i===s.current?'#b8ec3c':part.records.length?'#769031':'#37393a'}}/>)}</View>
+          <View style={{ flexDirection: 'row', gap: 4 }}>
+            {s.items.map((part, i) => (
+              <View
+                key={i}
+                style={{
+                  flex: 1,
+                  height: 4,
+                  backgroundColor:
+                    i === s.current ? '#b8ec3c' : part.records.length ? '#769031' : '#37393a',
+                }}
+              />
+            ))}
+          </View>
           <T>{e.cue}</T>
-          {hasTrainerAnimation(e.id) && <Trainer exercise={e.id} compact />}
           <Card>
-            <T kind="h">
-              {edit === null ? 'Record a set' : tr('Edit set')+' '+(edit + 1)}
-            </T>
+            <T kind="h">{edit === null ? 'Record a set' : tr('Edit set') + ' ' + (edit + 1)}</T>
             <T kind="dim">
-              {item.sets} planned sets × {item.reps} {e.unit} ·{' '}
-              {item.records.length} logged
+              {item.sets} planned sets × {item.reps} {e.unit} · {item.records.length} logged
             </T>
             {previous && (
               <T kind="dim">
                 {tr('Previous session')} ·{' '}
                 {previous.records
-                  .map(
-                    (r) =>
-                      r.reps +
-                      ' ' +
-                      tr(e.unit) +
-                      (r.kg ? ' · ' + r.kg + ' kg' : ''),
-                  )
+                  .map((r) => r.reps + ' ' + tr(e.unit) + (r.kg ? ' · ' + r.kg + ' kg' : ''))
                   .join(', ')}
               </T>
             )}
@@ -253,19 +247,19 @@ export function Live({
             <Row>
               <Button
                 title={edit === null ? 'Log set' : 'Save changes'}
-                active
+                primary
+                icon="check"
                 disabled={!valid || paused}
                 onPress={record}
               />
-              {edit !== null && (
-                <Button title="Cancel" onPress={() => setEdit(null)} />
-              )}
+              {edit !== null && <Button title="Cancel" onPress={() => setEdit(null)} />}
             </Row>
             {item.records.map((r, i) => (
               <Button
                 key={r.at + '-' + i}
                 title={
-                  tr('Workout set')+' ' +
+                  tr('Workout set') +
+                  ' ' +
                   (i + 1) +
                   '  ·  ' +
                   r.reps +
@@ -283,6 +277,7 @@ export function Live({
               />
             ))}
           </Card>
+          {hasTrainerAnimation(e.id) && <Trainer exercise={e.id} compact />}
           <Card>
             <T kind="label">
               {tr('Exercise')} {s.current + 1} / {s.items.length}
@@ -294,6 +289,7 @@ export function Live({
             </T>
             <Row>
               <Button
+                icon={spoken ? 'volume-2' : 'volume-x'}
                 title={spoken ? 'Voice cues on' : 'Voice cues off'}
                 active={spoken}
                 onPress={() => speak(!spoken)}
@@ -302,9 +298,7 @@ export function Live({
           </Card>
           <Card>
             <T kind="label">REST TIMER</T>
-            <T kind="h">
-              {remaining > 0 ? durationText(remaining) : 'Ready when you are'}
-            </T>
+            <T kind="h">{remaining > 0 ? durationText(remaining) : 'Ready when you are'}</T>
             <Row>
               {[0, 30, 60, 90, 120].map((n) => (
                 <Button
@@ -318,20 +312,15 @@ export function Live({
             {remaining > 0 && (
               <Button
                 title="End rest"
-                onPress={() =>
-                  update({ ...s, restUntil: null, remainingRest: 0 })
-                }
+                onPress={() => update({ ...s, restUntil: null, remainingRest: 0 })}
               />
             )}
           </Card>
           <Row>
             <Button
-              active
-              title={
-                s.current + 1 < s.items.length
-                  ? 'Next exercise'
-                  : 'Review session'
-              }
+              primary
+              icon="arrow-right"
+              title={s.current + 1 < s.items.length ? 'Next exercise' : 'Review session'}
               onPress={() => next(false)}
             />
             <Button title="Skip" onPress={() => next(true)} />
@@ -339,11 +328,7 @@ export function Live({
           </Row>
           {s.items[s.current + 1] && (
             <T kind="dim">
-              {tr('Up next')} ·{' '}
-              {
-                all.find((v) => v.id === s.items[s.current + 1].exerciseId)
-                  ?.name
-              }
+              {tr('Up next')} · {all.find((v) => v.id === s.items[s.current + 1].exerciseId)?.name}
             </T>
           )}
         </>
@@ -354,11 +339,11 @@ export function Live({
             <Button
               key={j}
               title={
-                tr(all.find((v) => v.id === it.exerciseId)?.name ??
-                  it.exerciseId) +
+                tr(all.find((v) => v.id === it.exerciseId)?.name ?? it.exerciseId) +
                 ' · ' +
                 it.records.length +
-                ' '+tr('Sets')
+                ' ' +
+                tr('Sets')
               }
               onPress={() => update({ ...s, current: j })}
             />
@@ -376,7 +361,7 @@ export function Live({
           placeholder="How did this session feel?"
         />
       </Card>
-      <Button active title="Finish & save" onPress={end} />
+      <Button primary icon="check-circle" title="Finish & save" onPress={end} />
     </Page>
   );
 }
@@ -403,7 +388,9 @@ export function Coach({
     <Page>
       <T kind="label">OFFLINE ASSISTANT</T>
       <T kind="title">Training companion</T>
-      {!messages.length&&<T kind="dim">{assistantAnswer('What is my plan today?',data,profile,protein)}</T>}
+      {!messages.length && (
+        <T kind="dim">{assistantAnswer('What is my plan today?', data, profile, protein)}</T>
+      )}
       <Row>
         {[
           'What is my plan today?',
@@ -429,7 +416,7 @@ export function Coach({
         onSubmitEditing={() => ask(q)}
         placeholder="Ask about your plan or an exercise"
       />
-      <Button title="Ask" active disabled={!q.trim()} onPress={() => ask(q)} />
+      <Button title="Ask" primary icon="send" disabled={!q.trim()} onPress={() => ask(q)} />
     </Page>
   );
 }
@@ -438,16 +425,10 @@ export function Insights({ data }: { data: TrainingData }) {
     [selected, select] = useState<string | null>(null),
     [movement, setMovement] = useState(''),
     c = useColors();
-  const days = Array.from({ length: period }, (_, i) =>
-      dateKey(offsetDate(i - period + 1)),
-    ),
+  const days = Array.from({ length: period }, (_, i) => dateKey(offsetDate(i - period + 1))),
     all = [...exercises, ...data.custom];
-  const entries = data.history.filter((s) =>
-      days.includes(dateKey(new Date(s.started))),
-    ),
-    grouped = days.map((d) =>
-      entries.filter((e) => dateKey(new Date(e.started)) === d),
-    );
+  const entries = data.history.filter((s) => days.includes(dateKey(new Date(s.started)))),
+    grouped = days.map((d) => entries.filter((e) => dateKey(new Date(e.started)) === d));
   const minutes = grouped.map((group) =>
     Math.round(group.reduce((sum, e) => sum + e.elapsedMs / 60000, 0)),
   );
@@ -464,8 +445,7 @@ export function Insights({ data }: { data: TrainingData }) {
   const selectedRows = entries.filter(
     (s) =>
       (!selected || selected === dateKey(new Date(s.started))) &&
-      (!movement ||
-        s.items.some((i) => i.exerciseId === movement && i.records.length)),
+      (!movement || s.items.some((i) => i.exerciseId === movement && i.records.length)),
   );
   return (
     <Page>
@@ -485,13 +465,33 @@ export function Insights({ data }: { data: TrainingData }) {
           />
         ))}
       </Row>
-      <View style={{flexDirection:'row',gap:10,paddingVertical:12}}>
-          {[entries.length,grouped.filter(g=>g.length).length,entries.reduce((n,e)=>n+numberOfSets(e),0)].map((n,i)=><View key={i} style={{flex:1,gap:4}}><T kind="title">{n}</T><T kind="dim">{['Sessions','Active days','Sets logged'][i]}</T></View>)}
+      <Card>
+        <T kind="label">LAST {period} DAYS</T>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
+          {[
+            entries.length,
+            grouped.filter((g) => g.length).length,
+            entries.reduce((n, e) => n + numberOfSets(e), 0),
+          ].map((n, i) => (
+            <View key={i} style={{ flexGrow: 1, minWidth: 72, gap: 4 }}>
+              <T style={{ ...typography.metric, color: i === 0 ? c.signal : c.ink }}>{n}</T>
+              <T kind="dim">{['Sessions', 'Active days', 'Sets logged'][i]}</T>
+            </View>
+          ))}
         </View>
+        <Progress
+          c={c}
+          label="Active days"
+          value={grouped.filter((g) => g.length).length}
+          max={period}
+        />
+        {!entries.length && <T kind="dim">Finish a session to see your training history here.</T>}
+      </Card>
       <Card>
         <T kind="h">Workout duration</T>
-        <T kind="dim">Minutes per day · tap a point to inspect</T>
+        <T kind="dim">{minutes.reduce((n, m) => n + m, 0)} minutes total · Tap a day for details</T>
         <Trend
+          selected={selected}
           minutes={minutes}
           days={days}
           onSelect={(d) => select(selected === d ? null : d)}
@@ -506,15 +506,18 @@ export function Insights({ data }: { data: TrainingData }) {
         <T kind="h">Activity calendar</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
           {days.map((d, i) => (
-            <Pressable
+            <Target
               accessibilityRole="button"
+              accessibilityState={{ selected: selected === d }}
               accessibilityLabel={d + ', ' + grouped[i].length + ' sessions'}
               key={d}
               onPress={() => select(selected === d ? null : d)}
               style={{
                 alignItems: 'center',
                 padding: 5,
-                minWidth: 34,
+                minWidth: 44,
+                minHeight: 44,
+                justifyContent: 'center',
                 borderWidth: 1,
                 borderColor: selected === d ? c.accent : c.line,
                 borderRadius: 8,
@@ -522,7 +525,7 @@ export function Insights({ data }: { data: TrainingData }) {
               }}
             >
               <T>{Number(d.slice(-2))}</T>
-            </Pressable>
+            </Target>
           ))}
         </View>
       </Card>
@@ -547,17 +550,11 @@ export function Insights({ data }: { data: TrainingData }) {
               />
             </View>
           ))}
-        {!logged.length && (
-          <T kind="dim">Log a set to see its muscle group here.</T>
-        )}
+        {!logged.length && <T kind="dim">Log a set to see its muscle group here.</T>}
       </Card>
       <T kind="h">Exercise history</T>
       <Row>
-        <Button
-          title="All exercises"
-          active={!movement}
-          onPress={() => setMovement('')}
-        />
+        <Button title="All exercises" active={!movement} onPress={() => setMovement('')} />
         {logged.map((id) => (
           <Button
             title={all.find((e) => e.id === id)?.name ?? id}
@@ -582,10 +579,7 @@ export function Insights({ data }: { data: TrainingData }) {
         </Card>
       )}
       {selected && (
-        <Button
-          title={'Clear date filter · ' + selected}
-          onPress={() => select(null)}
-        />
+        <Button title={'Clear date filter · ' + selected} onPress={() => select(null)} />
       )}
       {selectedRows.map((s) => (
         <Card key={s.id}>
@@ -605,10 +599,7 @@ export function Insights({ data }: { data: TrainingData }) {
                   {i.records
                     .map(
                       (r) =>
-                        r.reps +
-                        ' ' +
-                        (e?.unit ?? 'reps') +
-                        (r.kg ? ' at ' + r.kg + ' kg' : ''),
+                        r.reps + ' ' + (e?.unit ?? 'reps') + (r.kg ? ' at ' + r.kg + ' kg' : ''),
                     )
                     .join(', ')}
                 </T>
@@ -617,17 +608,17 @@ export function Insights({ data }: { data: TrainingData }) {
           {!!s.note && <T kind="dim">{s.note}</T>}
         </Card>
       ))}
-      {!selectedRows.length && (
-        <T kind="dim">No completed sessions for this selection.</T>
-      )}
+      {!selectedRows.length && <T kind="dim">No completed sessions for this selection.</T>}
     </Page>
   );
 }
 function Trend({
+  selected,
   minutes,
   days,
   onSelect,
 }: {
+  selected: string | null;
   minutes: number[];
   days: string[];
   onSelect: (d: string) => void;
@@ -635,15 +626,26 @@ function Trend({
   const c = useColors(),
     [width, setWidth] = useState(1),
     max = Math.max(1, ...minutes),
-    height = 80,
-    pad = 5,
+    height = 108,
+    pad = 10,
     dx = Math.max(0, width - 2 * pad) / Math.max(1, minutes.length - 1);
   const y = (n: number) => height - pad - ((height - 2 * pad) * n) / max;
   return (
-    <View
-      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-      style={{ height }}
-    >
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height }}>
+      {[0, 0.5, 1].map((n) => (
+        <View
+          key={n}
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            height: 1,
+            backgroundColor: c.line,
+            top: y(max * n),
+          }}
+        />
+      ))}
       {minutes.map((m, i) => {
         const x = pad + i * dx,
           top = y(m),
@@ -669,12 +671,14 @@ function Trend({
               pointerEvents="none"
               style={{
                 position: 'absolute',
-                left: x - 3,
-                top: top - 3,
-                width: 6,
-                height: 6,
-                borderRadius: 3,
-                backgroundColor: c.accent,
+                left: x - 5,
+                top: top - 5,
+                width: 10,
+                height: 10,
+                borderRadius: 5,
+                borderColor: selected === days[i] ? c.focus : c.panel,
+                borderWidth: 2,
+                backgroundColor: m || selected === days[i] ? c.signal : c.chart,
               }}
             />
           </React.Fragment>
@@ -685,6 +689,7 @@ function Trend({
           <Pressable
             key={days[i]}
             accessibilityRole="button"
+            accessibilityState={{ selected: selected === days[i] }}
             accessibilityLabel={days[i] + ', ' + m + ' minutes'}
             style={{ flex: 1 }}
             onPress={() => onSelect(days[i])}

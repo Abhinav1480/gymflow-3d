@@ -53,19 +53,35 @@ const grips=[];function dumbbell(p,axis){const n=unit(axis);grips.push({p,n});ro
 function barbell(c,w){grips.push({p:c,n:[1,0,0],span:w-.11});rod(add(c,[-w,0,0]),add(c,[w,0,0]),.014,steel);for(const s of [-1,1]){rod(add(c,[s*(w-.10),0,0]),add(c,[s*(w-.046),0,0]),.139,rubber);rod(add(c,[s*(w-.045),0,0]),add(c,[s*(w-.038),0,0]),.049,lime)}}
 function rack(height,z,width){for(const s of [-1,1]){box([s*width,height/2,z],[.026,height/2,.029],steel);box([s*width,.035,z],[.058,.035,.33],rubber)}rod([-width,height,z],[width,height,z],.022,steel)}
 `+renderer+motions+String.raw`
+// Contoured trainers with one continuous upper, inset midsole and outsole.
+function shoeShell(profile){
+ const data=[], count=36;
+ function vertex(i,j){
+  const [z,w,h]=profile[i],prev=profile[Math.max(0,i-1)],next=profile[Math.min(profile.length-1,i+1)];
+  const angle=2*pi*j/count, x=cos(angle),t=sin(angle);
+  const p=[w*x,-.078+h*(.5+.5*t),z];
+  const n=w===0?[0,0,z<0?-1:1]:unit(cross([ -w*t,.5*h*x,0 ],[(next[1]-prev[1])*x,(next[2]-prev[2])*(.5+.5*t),next[0]-prev[0]]));
+  return [...p,...n];
+ }
+ for(let i=0;i<profile.length-1;i++)for(let j=0;j<count;j++){
+  data.push(...vertex(i,j),...vertex(i,j+1),...vertex(i+1,j+1),...vertex(i,j),...vertex(i+1,j+1),...vertex(i+1,j));
+ }
+ return mesh(data)
+}
+const shoeProfile=[[-.075,0.,0.],[-.069,.029,.083],[-.052,.047,.112],[-.018,.054,.121],[.012,.055,.121],[.042,.054,.109],[.082,.054,.094],[.118,.058,.080],[.156,.059,.068],[.185,.053,.063],[.203,.034,.057],[.214,0.,0.]];
+const upperShoe=shoeShell(shoeProfile),soleShoe=shoeShell(shoeProfile.map(([z,w])=>[z,w*1.03,w===0?0:.032]));
 function finishBody(pose){
  applyPose(pose);
  base=skinMatrices[4];
  for(const side of [-1,1]){
-   oval([side*.030,.664,.082],[.012,.006,.012],[.51,.52,.55]);
-   oval([side*.030,.664,.093],[.004,.003,.002],[.11,.12,.14]);
+   oval([side*.031,.658,.082],[.012,.006,.012],[.51,.52,.55]);
+   oval([side*.031,.658,.093],[.004,.003,.002],[.11,.12,.14]);
  }
  for(const l of pose.limbs){
    base=l.foot;
-   oval([0,-.031,.032],[.056,.047,.115],[.295,.31,.35]);
-   oval([0,-.048,.109],[.058,.033,.101],[.30,.32,.36]);
-   oval([0,-.071,.052],[.061,.010,.161],[.145,.153,.17]);
-   for(let i=0;i<4;i++)rod([-.029, .008-i*.006,.039+i*.015],[.029, .008-i*.006,.039+i*.015],.003,[.46,.48,.5]);
+   put(upperShoe,translate([0,0,0]),[.42,.43,.47]);
+   put(soleShoe,translate([0,-.002,0]),[.22,.23,.27]);
+   for(let i=0;i<5;i++)rod([-.026,.028-i*.006,.042+i*.016],[.026,.028-i*.006,.042+i*.016],.0025,[.53,.54,.57]);
  }
  base=translate([0,0,0]);box([0,-.044,0],[11,.04,11],floor);
 }
@@ -83,7 +99,8 @@ const limbs=[],hands=[];
 for(let s of [-1,1]){
  const hip=pt(root,[s*.094,0,0]),ankle=press?[s*.245,.084,.35]:bridge?[s*.15,.079,.66]:leg?[s*.161,.82+.17*t,.48+.10*t]:[s*(squat?.163:.11),.080+heelRise+(hang?.13:0),hang?-.06:0];
  const knee=id==='map'?[s*.112,.488,.026]:joint(hip,ankle,[s*.10,0,1],.416,.417);
- const foot=mm(translate(ankle),rx(leg?-2.24:heel));
+ const turn=id==='map'?s*.20:0;
+ const foot=mm(translate(ankle),mm(axes([cos(turn),0,-sin(turn)],[0,1,0],[sin(turn),0,cos(turn)],[0,0,0]),rx(leg?-2.24:heel)));
  const shoulder=pt(root,[s*.196,.424,0]);let elbow,hand;
  if(press){hand=pt(root,[s*(id==='barbell-bench-press'?.276:.265-.065*t),.358,.22+.33*t]);elbow=joint(shoulder,hand,[s,0,.03],.293,.272)}
  else if(hang){hand=[s*.244,2.005,.035];elbow=joint(shoulder,hand,[s*.12,0,-1],.29,.28)}
@@ -95,7 +112,7 @@ for(let s of [-1,1]){
  else if(bridge){elbow=add(shoulder,[s*.071,-.018,.27]);hand=add(elbow,[s*.035,.014,.26])}
  else if(leg){hand=add(pelvis,[s*.236,.08,.11]);elbow=joint(shoulder,hand,[s*.12,-1,-.35],.29,.27)}
  else {elbow=add(shoulder,[s*.036,-.281,.01]);hand=add(elbow,[s*.019,-.258,.049])}
- if(id==='map'){elbow=add(shoulder,[s*.105,-.269,.004]);hand=add(elbow,[s*.080,-.25,.046])}
+ if(id==='map'){elbow=add(shoulder,[s*.091,-.277,.003]);hand=add(elbow,[s*.072,-.244,.042])}
  hands.push(hand);
  limbs.push({hip,knee,ankle,shoulder,elbow,hand,foot});
  if(['dumbbell-curl','hammer-curl','lateral-raise','front-raise','dumbbell-chest-press'].includes(id))dumbbell(hand,id==='hammer-curl'?[0,0,1]:[1,0,0]);

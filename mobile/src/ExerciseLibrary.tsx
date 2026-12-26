@@ -1,9 +1,10 @@
+import { useLayout, Target } from './design';
 import Feather from '@expo/vector-icons/Feather';
-import {aliasesFor,detailedRegions,matchesMuscle} from './catalogDetails';
-import {useTranslate} from './language';
+import { aliasesFor, detailedRegions, matchesMuscle } from './catalogDetails';
+import { useTranslate } from './language';
 import React, { useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
-import { hasTrainerAnimation } from './Trainer';
+import Trainer, { hasTrainerAnimation } from './Trainer';
 import { Button, Card, Field, Row, T, useColors } from './trainingUi';
 import { exercises } from './trainingModel';
 import type { Exercise, TrainingData } from './trainingModel';
@@ -24,7 +25,9 @@ export function Library({
   choosing?: boolean;
   onCustom?: (e: Exercise) => void;
 }) {
-  const tr=useTranslate();
+  const { page } = useLayout();
+  const [preview, showPreview] = useState('');
+  const tr = useTranslate();
   const [q, search] = useState(''),
     [filter, setFilter] = useState(muscle ?? ''),
     [equipment, setEquipment] = useState(''),
@@ -35,38 +38,32 @@ export function Library({
     [create, creating] = useState(false),
     [compare, setCompare] = useState(false),
     [pair, setPair] = useState<Exercise[]>([]);
-  const query=q.trim().toLowerCase();
+  const query = q.trim().toLowerCase();
   const visible = all.filter(
     (e) =>
-      (!query || [e.name,tr(e.name),...aliasesFor(e)].some(name=>name.toLowerCase().includes(query))) &&
-      (!filter || matchesMuscle(e,filter)) &&
+      (!query ||
+        [e.name, tr(e.name), ...aliasesFor(e)].some((name) =>
+          name.toLowerCase().includes(query),
+        )) &&
+      (!filter || matchesMuscle(e, filter)) &&
       (!equipment ||
-        (equipment === 'Bodyweight'
-          ? !e.equipment.length
-          : e.equipment.includes(equipment))) &&
+        (equipment === 'Bodyweight' ? !e.equipment.length : e.equipment.includes(equipment))) &&
       (!level || e.difficulty === level) &&
       (!only3d || hasTrainerAnimation(e.id)) &&
       (!saved || data.favorites.includes(e.id)),
   );
-  const colors = useColors(), c=colors;
+  const colors = useColors(),
+    c = colors;
   const filtersAndTitle = (
-    <View style={{gap:14}}>
+    <View style={{ gap: 14 }}>
       {header}
       <T kind="label">MOVEMENT INDEX</T>
       <T kind="title">{choosing ? 'Choose an exercise' : 'Exercise library'}</T>
       <Field value={q} onChangeText={search} placeholder="Search exercises" />
       <Row>
-        <Button
-          title="Filters"
-          active={filters}
-          onPress={() => show(!filters)}
-        />
+        <Button title="Filters" active={filters} onPress={() => show(!filters)} />
         <Button title="3D" active={only3d} onPress={() => set3d(!only3d)} />
-        <Button
-          title="Favorites"
-          active={saved}
-          onPress={() => setSaved(!saved)}
-        />
+        <Button title="Favorites" active={saved} onPress={() => setSaved(!saved)} />
         {!choosing && (
           <Button
             title="Compare"
@@ -74,6 +71,7 @@ export function Library({
             onPress={() => {
               setCompare(!compare);
               setPair([]);
+              showPreview('');
             }}
           />
         )}
@@ -81,12 +79,29 @@ export function Library({
       {compare && (
         <Card>
           <T kind="h">Compare two movements</T>
+          {!pair.length && <T kind="dim">Choose two exercises below to compare them.</T>}
           {pair.map((e) => (
             <T key={e.id}>
               {e.name} · {e.pattern} · {e.muscle} · {e.difficulty} ·{' '}
-              {e.equipment.map(v=>tr(v)).join(', ') || 'Bodyweight'}
+              {e.equipment.map((v) => tr(v)).join(', ') || 'Bodyweight'}
             </T>
           ))}
+          {!!pair.length && (
+            <Row>
+              {pair
+                .filter((e) => hasTrainerAnimation(e.id))
+                .map((e) => (
+                  <Button
+                    key={e.id}
+                    active={preview === e.id}
+                    icon="box"
+                    title={e.name}
+                    onPress={() => showPreview(preview === e.id ? '' : e.id)}
+                  />
+                ))}
+            </Row>
+          )}
+          {pair.some((e) => e.id === preview) && <Trainer compact exercise={preview} />}
         </Card>
       )}
       {filters && (
@@ -96,7 +111,11 @@ export function Library({
             {[
               '',
               ...Array.from(
-                new Set(['Back',...detailedRegions,...all.flatMap((e) => [e.muscle, ...e.secondary])]),
+                new Set([
+                  'Back',
+                  ...detailedRegions,
+                  ...all.flatMap((e) => [e.muscle, ...e.secondary]),
+                ]),
               ).sort(),
             ].map((k) => (
               <Button
@@ -109,28 +128,21 @@ export function Library({
           </Row>
           <T kind="h">Equipment</T>
           <Row>
-            {[
-              '',
-              'Bodyweight',
-              ...Array.from(new Set(all.flatMap((e) => e.equipment))).sort(),
-            ].map((k) => (
-              <Button
-                key={k}
-                title={k || 'All'}
-                active={k === equipment}
-                onPress={() => setEquipment(k)}
-              />
-            ))}
+            {['', 'Bodyweight', ...Array.from(new Set(all.flatMap((e) => e.equipment))).sort()].map(
+              (k) => (
+                <Button
+                  key={k}
+                  title={k || 'All'}
+                  active={k === equipment}
+                  onPress={() => setEquipment(k)}
+                />
+              ),
+            )}
           </Row>
           <T kind="h">Experience</T>
           <Row>
             {['', 'Beginner', 'Intermediate', 'Advanced'].map((k) => (
-              <Button
-                key={k}
-                title={k || 'All'}
-                active={k === level}
-                onPress={() => setLevel(k)}
-              />
+              <Button key={k} title={k || 'All'} active={k === level} onPress={() => setLevel(k)} />
             ))}
           </Row>
         </Card>
@@ -161,12 +173,34 @@ export function Library({
     </View>
   );
   return (
-    <FlatList data={visible} keyExtractor={e => e.id}
-      style={{flex:1,backgroundColor:colors.bg}}
-      contentContainerStyle={{padding:16,gap:14,paddingBottom:56}}
-      keyboardShouldPersistTaps="handled" ListHeaderComponent={filtersAndTitle}
-      renderItem={({item:e}) => (
-        <Pressable
+    <FlatList
+      data={visible}
+      keyExtractor={(e) => e.id}
+      style={{ flex: 1, backgroundColor: colors.bg }}
+      contentContainerStyle={page}
+      ListEmptyComponent={
+        <Card>
+          <T kind="h">No matches</T>
+          <T kind="dim">Try another exercise or clear your filters.</T>
+          <Button
+            title="Clear filters"
+            icon="refresh-ccw"
+            onPress={() => {
+              search('');
+              setFilter('');
+              setEquipment('');
+              setLevel('');
+              set3d(false);
+              setSaved(false);
+            }}
+          />
+        </Card>
+      }
+      keyboardShouldPersistTaps="handled"
+      ListHeaderComponent={filtersAndTitle}
+      renderItem={({ item: e }) => (
+        <Target
+          accessibilityState={{ selected: pair.some((v) => v.id === e.id) }}
           accessibilityRole="button"
           key={e.id}
           onPress={() =>
@@ -179,20 +213,55 @@ export function Library({
               : onChoose(e)
           }
         >
-          <View style={{flexDirection:'row',gap:12,alignItems:'center',paddingVertical:14,borderBottomWidth:.6,borderColor:c.line}}>
-<View style={{width:40,height:40,borderRadius:20,backgroundColor:c.chip,alignItems:'center',justifyContent:'center'}}><Feather name={pair.some(v=>v.id===e.id)?'check':hasTrainerAnimation(e.id)?'box':'activity'} size={18} color={c.accent}/></View>
-<View style={{flex:1,gap:3}}>
-            <T kind="label">
-              {e.muscle.toUpperCase()}
-              {hasTrainerAnimation(e.id) ? '  /  3D' : ''}
-            </T>
-            <T kind="h">{e.name}</T>
-            <T kind="dim">
-              {e.difficulty} · {e.equipment.map(v=>tr(v)).join(', ') || 'Bodyweight'}
-            </T>
-          </View><Feather name="chevron-right" size={16} color={c.dim}/></View>
-        </Pressable>
-      )}/>
+          <View
+            style={{
+              flexDirection: 'row',
+              gap: 12,
+              alignItems: 'center',
+              padding: 14,
+              borderRadius: 18,
+              backgroundColor: c.panel,
+              borderWidth: 1,
+              borderColor: pair.some((v) => v.id === e.id) ? c.signal : c.line,
+            }}
+          >
+            <View
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 20,
+                backgroundColor: c.chip,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Feather
+                name={
+                  pair.some((v) => v.id === e.id)
+                    ? 'check'
+                    : hasTrainerAnimation(e.id)
+                      ? 'box'
+                      : 'activity'
+                }
+                size={18}
+                color={c.accent}
+              />
+            </View>
+            <View style={{ flex: 1, gap: 3 }}>
+              <T kind="label">
+                {e.muscle.toUpperCase()}
+                {hasTrainerAnimation(e.id) ? '  /  3D' : ''}
+              </T>
+              <T kind="h">{e.name}</T>
+              <T kind="dim">
+                {e.difficulty} · {e.equipment.map((v) => tr(v)).join(', ') || 'Bodyweight'}
+              </T>
+            </View>
+            <Feather name="chevron-right" size={16} color={c.dim} />
+          </View>
+        </Target>
+      )}
+    />
   );
 }
 function CustomForm({ onSave }: { onSave: (e: Exercise) => void }) {
@@ -203,33 +272,14 @@ function CustomForm({ onSave }: { onSave: (e: Exercise) => void }) {
   return (
     <Card>
       <T kind="h">New exercise</T>
-      <Field
-        placeholder="Exercise name"
-        value={name}
-        onChangeText={n}
-        maxLength={80}
-      />
+      <Field placeholder="Exercise name" value={name} onChangeText={n} maxLength={80} />
       <Row>
         {Array.from(new Set(exercises.map((e) => e.muscle))).map((k) => (
-          <Button
-            title={k}
-            active={muscle === k}
-            onPress={() => m(k)}
-            key={k}
-          />
+          <Button title={k} active={muscle === k} onPress={() => m(k)} key={k} />
         ))}
       </Row>
-      <Field
-        placeholder="Equipment, separated by commas"
-        value={gear}
-        onChangeText={g}
-      />
-      <Field
-        placeholder="Movement instructions"
-        value={cue}
-        onChangeText={c}
-        multiline
-      />
+      <Field placeholder="Equipment, separated by commas" value={gear} onChangeText={g} />
+      <Field placeholder="Movement instructions" value={cue} onChangeText={c} multiline />
       <Button
         title="Save exercise"
         disabled={!name.trim() || !cue.trim()}

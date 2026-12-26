@@ -1,4 +1,5 @@
-import {StepsScreen} from './src/StepsScreen';
+import { useLayout, IconKey, Target, Viewport, Progress, typography } from './src/design';
+import { StepsScreen } from './src/StepsScreen';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -7,9 +8,11 @@ import {
   BackHandler,
   Image,
   KeyboardAvoidingView,
+  Keyboard,
   Platform,
   Pressable,
   StatusBar,
+  ScrollView,
   Text,
   View,
 } from 'react-native';
@@ -27,34 +30,13 @@ import ProfileView, { unregisterPush } from './src/ProfileView';
 import Training from './src/Training';
 import Trainer from './src/Trainer';
 import Wellness, { emptyWellness, getWellnessSummary } from './src/Wellness';
-import {
-  applyReminders,
-  clearWellnessNotifications,
-} from './src/wellness/notifications';
+import { applyReminders, clearWellnessNotifications } from './src/wellness/notifications';
 import { syncWorkoutWidget } from './src/wellness/widget';
 import { FormAssistant } from './src/wellness/FormAssistant';
 import { Home, copy, type Screen } from './src/Home';
-import {
-  cloud,
-  load,
-  save,
-  erase,
-  sync,
-  type Journal,
-  type Profile,
-} from './src/storage';
+import { cloud, load, save, erase, sync, type Journal, type Profile } from './src/storage';
 import { initialTraining, todayPlan, startSession } from './src/trainingModel';
-import {
-  Page,
-  Card,
-  Label,
-  Title,
-  Body,
-  Button,
-  dark,
-  bright,
-  Theme,
-} from './src/ui';
+import { Page, Card, Label, Title, Body, Button, dark, bright, Theme } from './src/ui';
 
 Splash.setOptions({ duration: 400, fade: true });
 void Splash.preventAutoHideAsync().catch(() => {});
@@ -62,14 +44,34 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const tabs = ['home', 'workouts', 'explore', 'steps', 'nutrition', 'profile'] as const;
 const icons = ['home', 'calendar', 'box', 'activity', 'coffee', 'user'] as const;
 export default function App() {
+  const [viewport, measure] = useState<{ width: number; height: number } | null>(null);
   return (
     <SafeAreaProvider>
       <UpdateCheckRecorder />
-      <StepCounterProvider><Root /></StepCounterProvider>
+      <View
+        style={{ flex: 1 }}
+        onLayout={({
+          nativeEvent: {
+            layout: { width, height },
+          },
+        }) => {
+          if (width && height && !Keyboard.isVisible())
+            measure((old) =>
+              old?.width === width && old.height === height ? old : { width, height },
+            );
+        }}
+      >
+        <Viewport.Provider value={viewport}>
+          <StepCounterProvider>
+            <Root />
+          </StepCounterProvider>
+        </Viewport.Provider>
+      </View>
     </SafeAreaProvider>
   );
 }
 function Root() {
+  const { rail, compact, small } = useLayout();
   const [journal, setJournal] = useState<Journal | null>(null),
     [session, setSession] = useState<Session | null>(null),
     [screen, screenTo] = useState<Screen>('home');
@@ -94,33 +96,20 @@ function Root() {
   }, [loading, journal?.training.week, journal?.training.exceptions]);
   useEffect(() => {
     if (loading || !journal) return;
-    const days = journal.training.week.flatMap((r, i) =>
-      r.items.length ? [i] : [],
-    );
+    const days = journal.training.week.flatMap((r, i) => (r.items.length ? [i] : []));
     const exceptions = Object.fromEntries(
-      Object.entries(journal.training.exceptions).map(([date, r]) => [
-        date,
-        r.items.length > 0,
-      ]),
+      Object.entries(journal.training.exceptions).map(([date, r]) => [date, r.items.length > 0]),
     );
     const refresh = () =>
-      void applyReminders(
-        journal.wellness.reminders,
-        days,
-        exceptions,
-        false,
-      ).catch(() => setStatus('Reminder schedule needs attention'));
+      void applyReminders(journal.wellness.reminders, days, exceptions, false).catch(() =>
+        setStatus('Reminder schedule needs attention'),
+      );
     refresh();
     const watch = AppState.addEventListener('change', (s) => {
       if (s === 'active') refresh();
     });
     return () => watch.remove();
-  }, [
-    loading,
-    journal?.training.week,
-    journal?.training.exceptions,
-    journal?.wellness.reminders,
-  ]);
+  }, [loading, journal?.training.week, journal?.training.exceptions, journal?.wellness.reminders]);
   const show = (j: Journal | null) => {
     current.current = j;
     setJournal(j);
@@ -141,8 +130,8 @@ function Root() {
         }
       });
   };
-  const [planDay,setPlanDay]=useState(0);
-  const go = (s: Screen,offset=0) => {
+  const [planDay, setPlanDay] = useState(0);
+  const go = (s: Screen, offset = 0) => {
     setPlanDay(offset);
     setEdit(false);
     setMuscle(undefined);
@@ -185,9 +174,7 @@ function Root() {
               }
             }
             setStatus(
-              result === 'conflict'
-                ? 'Another device has newer changes'
-                : 'Account journal ready',
+              result === 'conflict' ? 'Another device has newer changes' : 'Account journal ready',
             );
           } catch (e) {
             if (!j) throw e;
@@ -262,8 +249,7 @@ function Root() {
                   try {
                     await writes.current;
                     const result = await sync(session, true);
-                    if (result !== 'restored')
-                      throw new Error('The journal changed. Try again.');
+                    if (result !== 'restored') throw new Error('The journal changed. Try again.');
                     const restored = await load(id);
                     if (owner.current === id) {
                       show(restored);
@@ -313,7 +299,7 @@ function Root() {
   }, [edit, screen]);
   function applyProfile(profile: Profile) {
     if (!journal || profile.experience !== journal.profile.experience)
-      profile = {...profile, levelSince: Date.now()};
+      profile = { ...profile, levelSince: Date.now() };
     if (journal) persist({ ...journal, profile });
     else
       persist({
@@ -369,13 +355,19 @@ function Root() {
     });
     go('session');
   };
-  const stepTitle = { English: 'Steps', 'हिन्दी': 'कदम', 'తెలుగు': 'అడుగులు' }[journal?.language ?? 'English'];
+  const stepTitle = { English: 'Steps', हिन्दी: 'कदम', తెలుగు: 'అడుగులు' }[
+    journal?.language ?? 'English'
+  ];
   const tabTitles = [t[0], t[1], '3D', stepTitle, t[3], t[4]];
   const tab = tabs.includes(screen as (typeof tabs)[number])
     ? screen
-    : screen === 'photo' ? 'nutrition' : screen === 'form' ? 'home' : ['session', 'analytics', 'assistant'].includes(screen)
-      ? 'workouts'
-      : 'profile';
+    : screen === 'photo'
+      ? 'nutrition'
+      : screen === 'form'
+        ? 'home'
+        : ['session', 'analytics', 'assistant'].includes(screen)
+          ? 'workouts'
+          : 'profile';
   return (
     <LanguageContext.Provider value={journal?.language ?? 'English'}>
       <Theme.Provider value={c}>
@@ -399,9 +391,9 @@ function Root() {
               >
                 <Image
                   source={require('./assets/monochrome.png')}
-                  style={{ width: 86, height: 86, borderRadius: 20,tintColor:c.accent }}
+                  style={{ width: 86, height: 86, borderRadius: 20, tintColor: c.signal }}
                 />
-                <ActivityIndicator color={c.accent} />
+                <ActivityIndicator color={c.signal} />
               </View>
             ) : error ? (
               <Page>
@@ -417,189 +409,222 @@ function Root() {
               />
             ) : (
               <>
-                <View
-                  style={{
-                    paddingHorizontal: 19,
-                    paddingVertical: 5,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    borderBottomWidth: 0,
-                    borderColor: c.line,
-                  }}
-                >
-                  <Pressable
-                    accessibilityLabel="Home"
-                    onPress={() => go('home')}
+                {!compact && (
+                  <View
                     style={{
+                      width: '100%',
+                      maxWidth: 960,
+                      alignSelf: 'center',
+                      paddingHorizontal: 16,
+                      paddingVertical: 3,
                       flexDirection: 'row',
-                      gap: 9,
                       alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
                     }}
                   >
-                    <Image
-                      source={require('./assets/monochrome.png')}
-                      style={{ width: 29, height: 29, borderRadius: 8, tintColor: journal.light?c.ink:c.accent }}
-                    />
-                    <Text
+                    <Target
+                      accessibilityLabel="Home"
+                      onPress={() => go('home')}
                       style={{
-                        fontSize: 18,
-                        fontStyle: 'italic',
-                        fontWeight: '900',
-                        letterSpacing: -0.6,
-                        color: c.ink,
+                        minHeight: 44,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 5,
+                        flexShrink: 1,
                       }}
                     >
-                      GYMFLOW{' '}
+                      <Image
+                        source={require('./assets/monochrome.png')}
+                        style={{ width: 31, height: 31, tintColor: c.signal }}
+                      />
                       <Text
                         style={{
-                          fontSize: 12,
-                          color: journal.light ? '#426000' : c.accent,
+                          fontSize: 18,
+                          fontWeight: '900',
+                          fontStyle: 'italic',
+                          letterSpacing: -0.6,
+                          color: c.ink,
                         }}
                       >
-                        3D
+                        GYMFLOW <Text style={{ color: c.signal, fontSize: 13 }}>3D</Text>
                       </Text>
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Reminder settings"
-                    onPress={() => go('reminders')}
-                    style={{ padding: 9 }}
-                  >
-                    <Feather name="bell" size={20} color={c.ink} />
-                  </Pressable>
-                </View>
-                <View style={{ flex: 1 }}>
-                  {screen === 'home' ? (
-                    <Home saveCoach={persist} j={journal} go={go} quick={quick} />
-                  ) : screen === 'steps' ? (
-                    <StepsScreen/>
-                  ) : screen === 'explore' ? (
-                    <View style={{flex:1}}>
-
-                      <Trainer
-                        exercise={demo}
-                        explorer={!demo}
-                        onMuscleSelect={(v) => {
-                          go('workouts');
-                          setMuscle(v);
-                        }}
+                    </Target>
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      {journal.training.active && screen !== 'session' && (
+                        <IconKey
+                          c={c}
+                          name="play"
+                          label="Resume workout"
+                          selected
+                          onPress={() => go('session')}
+                        />
+                      )}
+                      <IconKey
+                        c={c}
+                        name="bell"
+                        label="Reminder settings"
+                        selected={screen === 'reminders'}
+                        onPress={() => go('reminders')}
                       />
                     </View>
-                  ) : screen === 'updates' ? (
-                      <ApplicationUpdates signedIn={Boolean(session)} activeWorkout={Boolean(journal.training.active)}
+                  </View>
+                )}
+                <View style={{ flex: 1, flexDirection: rail ? 'row-reverse' : 'column' }}>
+                  <View style={{ flex: 1 }}>
+                    {screen === 'home' ? (
+                      <Home saveCoach={persist} j={journal} go={go} quick={quick} />
+                    ) : screen === 'steps' ? (
+                      <StepsScreen />
+                    ) : screen === 'explore' ? (
+                      <View style={{ flex: 1 }}>
+                        <Trainer
+                          exercise={demo}
+                          explorer={!demo}
+                          onMuscleSelect={(v) => {
+                            go('workouts');
+                            setMuscle(v);
+                          }}
+                        />
+                      </View>
+                    ) : screen === 'updates' ? (
+                      <ApplicationUpdates
+                        signedIn={Boolean(session)}
+                        activeWorkout={Boolean(journal.training.active)}
                         back={() => go('profile')}
                         prepareRestart={async () => {
                           const journalOwner = owner.current;
                           // Drain writes in case another edit queued while the first promise settled.
-                          do { const pending = writes.current; await pending; if (pending === writes.current) break; } while (true);
-                          const blocked = restartBlock(Boolean(current.current?.training.active), busySync.current);
-                          if (blocked || journalOwner !== owner.current) throw Error(blocked || 'The account changed. Check again.');
-                        }}/>
-                    ) : screen === 'profile' ? (
-                    <ProfileView
-                      j={journal}
-                      update={persist}
-                      go={go}
-                      edit={() => setEdit(true)}
-                      session={session}
-                      status={status}
-                      sync={() => backup(true)}
-                      remove={remove}
-                      logout={logout}
-                    />
-                  ) : screen === 'form' ? (
-                    <FormAssistant light={journal.light} />
-                  ) : screen === 'achievements' ? (
-                    <Achievements j={journal} />
-                  ) : screen === 'photo' || screen === 'nutrition' ||
-                    screen === 'reminders' ||
-                    screen === 'recovery' ? (
-                    <Wellness
-                      key={screen} startPhoto={screen === 'photo'} section={screen === 'photo' ? 'nutrition' : screen}
-                      light={journal.light}
-                      workoutDays={journal.training.week.flatMap((r, i) =>
-                        r.items.length ? [i] : [],
-                      )}
-                      value={journal.wellness}
-                      onPlanner={() => go('workouts')}
-                      onChange={(wellness) =>
-                        persist({ ...current.current!, wellness })
-                      }
-                    />
-                  ) : (
-                    <Training
-                      view={screen} initialOffset={planDay}
-                      data={journal.training}
-                      profile={journal.profile}
-                      notifications={journal.wellness.reminders}
-                      protein={getWellnessSummary(journal.wellness).protein}
-                      light={journal.light}
-                      muscle={muscle}
-                      onDemo={(id) => {
-                        go('explore');
-                        demoTo(id);
-                      }}
-                      onChange={(training) =>
-                        persist({ ...current.current!, training })
-                      }
-                    />
-                  )}
-                </View>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    backgroundColor: c.surface,
-                    borderTopWidth: 0.6,
-                    borderColor: c.line,
-                  }}
-                >
-                  {tabs.map((v, i) => {
-                    const selected = v === tab;
-                    return (
-                      <Pressable
-                        accessibilityRole="tab"
-                        accessibilityState={{ selected }}
-                        key={v}
-                        onPress={() => go(v)}
-                        style={{
-                          flex: 1,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: 4,
-                          minHeight: 60,
-                          paddingVertical: 5,
+                          do {
+                            const pending = writes.current;
+                            await pending;
+                            if (pending === writes.current) break;
+                          } while (true);
+                          const blocked = restartBlock(
+                            Boolean(current.current?.training.active),
+                            busySync.current,
+                          );
+                          if (blocked || journalOwner !== owner.current)
+                            throw Error(blocked || 'The account changed. Check again.');
                         }}
-                      >
-                        <View
-                          style={{
-                            borderRadius: 22,
-                            backgroundColor: selected
-                              ? c.accent
-                              : 'transparent',
-                            paddingVertical: 6,
-                            paddingHorizontal: 11,
-                          }}
-                        >
-                          <Feather
-                            name={icons[i]}
-                            size={21}
-                            color={selected ? c.accentInk : c.muted}
-                          />
-                        </View>
-                        <Text
-                          style={{
-                            fontSize: 10,
-                            fontWeight: selected ? '800' : '600',
-                            color: selected ? c.ink : c.muted,
-                          }}
-                        >
-                          {tabTitles[i]}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
+                      />
+                    ) : screen === 'profile' ? (
+                      <ProfileView
+                        j={journal}
+                        update={persist}
+                        go={go}
+                        edit={() => setEdit(true)}
+                        session={session}
+                        status={status}
+                        sync={() => backup(true)}
+                        remove={remove}
+                        logout={logout}
+                      />
+                    ) : screen === 'form' ? (
+                      <FormAssistant light={journal.light} />
+                    ) : screen === 'achievements' ? (
+                      <Achievements j={journal} />
+                    ) : screen === 'photo' ||
+                      screen === 'nutrition' ||
+                      screen === 'reminders' ||
+                      screen === 'recovery' ? (
+                      <Wellness
+                        key={screen}
+                        startPhoto={screen === 'photo'}
+                        section={screen === 'photo' ? 'nutrition' : screen}
+                        light={journal.light}
+                        workoutDays={journal.training.week.flatMap((r, i) =>
+                          r.items.length ? [i] : [],
+                        )}
+                        value={journal.wellness}
+                        onPlanner={() => go('workouts')}
+                        onChange={(wellness) => persist({ ...current.current!, wellness })}
+                      />
+                    ) : (
+                      <Training
+                        view={screen}
+                        initialOffset={planDay}
+                        data={journal.training}
+                        profile={journal.profile}
+                        notifications={journal.wellness.reminders}
+                        protein={getWellnessSummary(journal.wellness).protein}
+                        light={journal.light}
+                        muscle={muscle}
+                        onDemo={(id) => {
+                          go('explore');
+                          demoTo(id);
+                        }}
+                        onChange={(training) => persist({ ...current.current!, training })}
+                      />
+                    )}
+                  </View>
+                  <View
+                    style={{
+                      width: rail ? 88 : '100%',
+                      flexShrink: 0,
+                      backgroundColor: c.bg,
+                      borderTopWidth: rail ? 0 : 1,
+                      borderRightWidth: rail ? 1 : 0,
+                      borderColor: c.line,
+                    }}
+                  >
+                    <ScrollView
+                      horizontal={!rail}
+                      keyboardShouldPersistTaps="handled"
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={{
+                        flexGrow: 1,
+                        alignItems: 'stretch',
+                        justifyContent: 'center',
+                        paddingVertical: 5,
+                        paddingHorizontal: 4,
+                      }}
+                    >
+                      {tabs.map((v, i) => {
+                        const selected = v === tab,
+                          color = selected ? c.signal : c.muted;
+                        return (
+                          <Target
+                            key={v}
+                            accessibilityRole="tab"
+                            accessibilityLabel={i === 2 ? t[2] : tabTitles[i]}
+                            accessibilityState={{ selected }}
+                            onPress={() => go(v)}
+                            style={{
+                              flex: 1,
+                              minWidth: rail ? 70 : 48,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              minHeight: rail ? (compact ? 52 : 68) : 55,
+                              paddingVertical: compact ? 2 : 4,
+                              gap: compact ? 1 : 4,
+                            }}
+                          >
+                            <View
+                              style={{
+                                paddingHorizontal: 10,
+                                paddingVertical: 4,
+                                borderRadius: 12,
+                                backgroundColor: selected ? c.tinted : 'transparent',
+                              }}
+                            >
+                              <Feather name={icons[i]} size={21} color={color} />
+                            </View>
+                            <Text
+                              style={{
+                                color,
+                                textAlign: 'center',
+                                fontSize: small ? 10 : 11,
+                                fontWeight: selected ? '800' : '600',
+                              }}
+                            >
+                              {tabTitles[i]}
+                            </Text>
+                          </Target>
+                        );
+                      })}
+                    </ScrollView>
+                  </View>
                 </View>
               </>
             )}
@@ -610,18 +635,11 @@ function Root() {
   );
 }
 function Achievements({ j }: { j: Journal }) {
-  const sessions = j.training.history.filter((s) =>
-    s.items.some((i) => i.records.length),
-  );
-  const dates = new Set(
-    sessions.map((s) => new Date(s.started).toDateString()),
-  );
+  const c = j.light ? bright : dark;
+  const sessions = j.training.history.filter((s) => s.items.some((i) => i.records.length));
+  const dates = new Set(sessions.map((s) => new Date(s.started).toDateString()));
   const awards = [
-    [
-      'First session',
-      sessions.length > 0,
-      'Log your first workout set and finish the session.',
-    ],
+    ['First session', sessions.length > 0, 'Log your first workout set and finish the session.'],
     [
       'Recovery check-in',
       Object.keys(j.wellness.recovery).length > 0,
@@ -641,15 +659,35 @@ function Achievements({ j }: { j: Journal }) {
   return (
     <Page>
       <Title>Achievements</Title>
-      {awards.map(([title, done, detail]) => (
+      <Label>
+        {awards.filter((a) => a[1]).length} OF {awards.length} EARNED
+      </Label>
+      <Progress
+        value={awards.filter((a) => a[1]).length}
+        max={awards.length}
+        label="Achievements earned"
+        c={c}
+      />
+      {awards.map(([title, done, detail], index) => (
         <Card key={title}>
-          <Label>{done ? 'EARNED' : 'IN PROGRESS'}</Label>
-          <Title>{title}</Title>
+          <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
+            <View
+              style={{ padding: 12, borderRadius: 16, backgroundColor: done ? c.tinted : c.raised }}
+            >
+              <Feather
+                size={24}
+                color={done ? c.signal : c.muted}
+                name={(['award', 'moon', 'bookmark', 'calendar'] as const)[index]}
+              />
+            </View>
+            <View style={{ flex: 1, gap: 3 }}>
+              <Label>{done ? 'EARNED' : 'IN PROGRESS'}</Label>
+              <Text style={[typography.h, { color: c.ink }]}>{title}</Text>
+            </View>
+          </View>
           <Body>{detail}</Body>
         </Card>
       ))}
     </Page>
   );
 }
-
-

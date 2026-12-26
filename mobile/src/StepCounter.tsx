@@ -1,19 +1,6 @@
-import React, {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
-import {
-  AppState,
-  PermissionsAndroid,
-  Platform,
-  Pressable,
-  Text,
-  View,
-} from 'react-native';
+import { Target, useLayout } from './design';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { AppState, PermissionsAndroid, Platform, Text, View } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 import * as SecureStore from 'expo-secure-store';
 import Feather from '@expo/vector-icons/Feather';
@@ -34,18 +21,12 @@ type Steps = {
   hasStepSensor?(): boolean;
   startSteps(): boolean;
   stopSteps(): void;
-  addListener(
-    name: 'stepReading',
-    fn: (event: { raw: number }) => void,
-  ): { remove(): void };
+  addListener(name: 'stepReading', fn: (event: { raw: number }) => void): { remove(): void };
 };
 const android = Platform.OS === 'android';
-const native = android
-  ? requireOptionalNativeModule<Steps>('GymFlowVision')
-  : null;
+const native = android ? requireOptionalNativeModule<Steps>('GymFlowVision') : null;
 const permission = PermissionsAndroid.PERMISSIONS.ACTIVITY_RECOGNITION;
-const needsPermission =
-  android && Number(Platform.Version) >= 29 && !!native?.hasStepSensor;
+const needsPermission = android && Number(Platform.Version) >= 29 && !!native?.hasStepSensor;
 const journal = 'gymflow.steps.today';
 const consent = 'gymflow.steps.enabled';
 let writes = Promise.resolve();
@@ -69,6 +50,7 @@ type State = {
   log: StepLog;
   status: Status;
   busy: boolean;
+  resumeMode: Source | null;
   hardware: boolean;
   warning: string;
   select: (mode: Source) => Promise<void>;
@@ -78,16 +60,13 @@ type State = {
 const Context = createContext<State | null>(null);
 export const useSteps = () => useContext(Context)!;
 
-export function StepCounterProvider({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export function StepCounterProvider({ children }: { children: React.ReactNode }) {
   const [log, setLog] = useState(() => restore(null, false));
   const current = useRef(log);
   const [status, report] = useState<Status>('loading');
   const [hardware, setHardware] = useState(hasSensor);
   const [warning, warn] = useState('');
+  const [resumeMode, remember] = useState<Source | null>(null);
   const [busy, setBusy] = useState(false);
   const [attempt, retry] = useState(0);
   const [active, setActive] = useState(AppState.currentState === 'active');
@@ -132,9 +111,7 @@ export function StepCounterProvider({
     };
   }, [attempt]);
   useEffect(() => {
-    const listener = AppState.addEventListener('change', (s) =>
-      setActive(s === 'active'),
-    );
+    const listener = AppState.addEventListener('change', (s) => setActive(s === 'active'));
     return () => listener.remove();
   }, []);
   useEffect(() => {
@@ -157,8 +134,7 @@ export function StepCounterProvider({
     async function start() {
       report('connecting');
       try {
-        const permitted =
-          !needsPermission || (await PermissionsAndroid.check(permission));
+        const permitted = !needsPermission || (await PermissionsAndroid.check(permission));
         if (!alive) return;
         if (!permitted) {
           save(changeSource(current.current, 'off'));
@@ -176,12 +152,7 @@ export function StepCounterProvider({
           return;
         }
         listener = native.addListener('stepReading', ({ raw }) => {
-          if (
-            !alive ||
-            !Number.isSafeInteger(raw) ||
-            raw < 0 ||
-            current.current.mode !== 'sensor'
-          )
+          if (!alive || !Number.isSafeInteger(raw) || raw < 0 || current.current.mode !== 'sensor')
             return;
           save(reading(current.current, raw));
           report('counting');
@@ -203,15 +174,8 @@ export function StepCounterProvider({
     if (busy || !loaded) return;
     setBusy(true);
     try {
-      if (
-        requested !== 'off' &&
-        needsPermission &&
-        !(await PermissionsAndroid.check(permission))
-      ) {
-        if (
-          (await PermissionsAndroid.request(permission)) !==
-          PermissionsAndroid.RESULTS.GRANTED
-        ) {
+      if (requested !== 'off' && needsPermission && !(await PermissionsAndroid.check(permission))) {
+        if ((await PermissionsAndroid.request(permission)) !== PermissionsAndroid.RESULTS.GRANTED) {
           save(changeSource(current.current, 'off'));
           report('denied');
           return;
@@ -219,8 +183,8 @@ export function StepCounterProvider({
       }
       const available = hasSensor();
       setHardware(available);
-      const choice =
-        requested === 'sensor' && !available ? 'motion' : requested;
+      const choice = requested === 'sensor' && !available ? 'motion' : requested;
+      remember(choice === 'off' && mode !== 'off' ? mode : null);
       if (choice !== mode) save(changeSource(roll(current.current), choice));
       else restart((n) => n + 1);
       report(choice === 'off' ? 'off' : 'connecting');
@@ -232,13 +196,7 @@ export function StepCounterProvider({
   }
   function setManual(value: number, day: string) {
     const data = roll(current.current);
-    if (
-      !loaded ||
-      !Number.isSafeInteger(value) ||
-      value < 0 ||
-      value > 999999 ||
-      !data.days[day]
-    )
+    if (!loaded || !Number.isSafeInteger(value) || value < 0 || value > 999999 || !data.days[day])
       return;
     save({
       ...data,
@@ -267,6 +225,7 @@ export function StepCounterProvider({
         log,
         status,
         busy,
+        resumeMode,
         hardware,
         warning,
         select,
@@ -278,14 +237,13 @@ export function StepCounterProvider({
       }}
     >
       {children}
-      {motion && active && mode === 'motion' && (
-        <MotionSteps onBatch={onBatch} onFail={onFail} />
-      )}
+      {motion && active && mode === 'motion' && <MotionSteps onBatch={onBatch} onFail={onFail} />}
     </Context.Provider>
   );
 }
 
 export default function StepCounter({ open }: { open: () => void }) {
+  const { small } = useLayout();
   const { log, status } = useSteps();
   const c = usePalette(),
     row = log.days[log.day];
@@ -302,32 +260,28 @@ export default function StepCounter({ open }: { open: () => void }) {
             ? 'Connecting…'
             : 'Check tracking';
   return (
-    <Pressable
+    <Target
       accessibilityRole="button"
       onPress={open}
       style={{
-        flex: 1,
-        padding: 12,
-        gap: 5,
+        flex: small ? undefined : 1,
+        padding: 15,
+        gap: 6,
+        borderWidth: 1,
+        borderColor: c.line,
         borderRadius: 18,
         backgroundColor: c.surface,
       }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Feather name="activity" size={17} color={c.accent} />
-        <Text
-          style={{ color: c.ink, fontWeight: '700', fontSize: 14, flex: 1 }}
-        >
-          Steps today
-        </Text>
+        <Feather name="activity" size={17} color={c.signal} />
+        <Text style={{ color: c.ink, fontWeight: '700', fontSize: 14, flex: 1 }}>Steps today</Text>
         <Feather name="chevron-right" size={14} color={c.muted} />
       </View>
-      <Text style={{ color: c.ink, fontWeight: '900', fontSize: 21 }}>
-        {status === 'loading' || status === 'error'
-          ? '—'
-          : total(row).toLocaleString()}
+      <Text style={{ color: c.ink, fontWeight: '800', fontSize: 27 }}>
+        {status === 'loading' || status === 'error' ? '—' : total(row).toLocaleString()}
       </Text>
       <Text style={{ color: c.muted, fontSize: 12 }}>{label}</Text>
-    </Pressable>
+    </Target>
   );
 }

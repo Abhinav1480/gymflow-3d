@@ -1,3 +1,4 @@
+import {relief} from './relief.ts';
 /** Original glTF skinning pipeline. Static body buffers and topology are uploaded once. */
 export const renderer = String.raw`
 const athleteBytes=Uint8Array.from(atob(encodedAthlete),c=>c.charCodeAt(0));
@@ -47,48 +48,13 @@ for(const list of pickLists){pickRanges.push([list.length,startIndex*2]);startIn
 const pickIndices=gpuBuffer(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(pickLists.flat()));
 const skeletonVertex=[
  'precision highp float;',
- 'attribute vec3 P,N,C; attribute vec4 J,W; attribute float G,D;',
- 'uniform mat4 bones['+bind.length+'], camera;uniform float anatomical,tints[19];',
- 'varying mediump vec3 albedo,normal,world,rest;varying mediump float contour;varying mediump vec4 suit;',
+ 'attribute vec3 P,N; attribute vec4 J,W;',
+ 'uniform mat4 bones['+bind.length+'], camera;',
+ 'varying highp vec3 normal,world,rest;',
  'void main(){mat4 skin=bones[int(J.x)]*W.x+bones[int(J.y)]*W.y+bones[int(J.z)]*W.z+bones[int(J.w)]*W.w;',
- 'rest=P;world=(skin*vec4(P,1.)).xyz;normal=normalize(mat3(skin)*N);vec3 material=C;',
- // Bind-space fiber paths keep textile lines attached as the skeleton bends.
- 'float side=abs(P.x);float fiber=side+.26*P.z+.09*P.y;',
- 'if(G>0.5 && G<2.5)fiber=P.y+side*(.16+1.75*(P.y-.34));',
- 'else if(G>2.5 && G<5.5)fiber=side+.45*P.y+1.8*(P.y-.42)*(P.y-.42)+.35*P.z;',
- 'else if(G>5.5 && G<9.5)fiber=side-.52*P.y+.42*P.z;',
- 'else if(G>9.5 && G<12.5)fiber=side+.46*P.y+.40*P.z;',
- 'else if(G>12.5 && G<14.5)fiber=P.y+side*(G>13.5?.78:.13);',
- 'float covered=step(.5,G)*step(-.76,P.y)*step(P.y,.49);',
- 'suit=vec4(fiber,P.y,covered,D);',
- 'if(covered>.5){float tint=tints[int(G+.5)];',
- 'vec3 surface=mix(vec3(.235,.24,.27),vec3(.61,.62,.66),smoothstep(.0,.92,D));',
- 'if(anatomical>.5 && anatomical<1.5 && tint>.5 && tint<1.5)surface=mix(vec3(.05,.31,.41),vec3(.50,.88,1.),D);',
- 'if(anatomical>.5 && anatomical<1.5 && tint>1.5)surface=mix(surface,mix(vec3(.47,.69,.055),vec3(.80,1.,.25),D),smoothstep(0.,2.,tint));',
- 'if(anatomical<.5)surface=mix(vec3(.49,.52,.55),surface,.10);material=surface;}albedo=material;contour=G>.5?tints[int(G+.5)]*.5:0.;gl_Position=camera*vec4(world,1.);}'
+ 'rest=P;world=(skin*vec4(P,1.)).xyz;normal=normalize(mat3(skin)*N);gl_Position=camera*vec4(world,1.);}'
 ].join('\n');
-const skeletonFragment=[
- 'precision mediump float; varying mediump vec3 albedo,normal,world,rest;varying mediump float contour;varying mediump vec4 suit;uniform vec3 eye; uniform float pickId;uniform highp float anatomical;',
- 'void main(){if(pickId>=0.){gl_FragColor=vec4(pickId/255.,0.,0.,1.);return;}',
- 'vec3 n=normalize(normal),v=normalize(eye-world),key=normalize(vec3(-.50,.88,.64)),fill=normalize(vec3(.80,.33,.24));',
- 'float diffuse=.48+.58*max(dot(n,key),0.)+.16*max(dot(n,fill),0.)+.13*max(dot(n,normalize(vec3(.24,.65,-.72))),0.);',
- 'float edge=pow(1.-max(0.,dot(n,v)),2.8)*(.22+.45*max(n.y,0.));',
- 'vec3 H=normalize(v+key); float nh=max(0.,dot(n,H)),nv=max(.01,dot(n,v)),nl=max(.0,dot(n,key)); float rough=mix(.5,.64,suit.z);float a2=pow(rough,4.);float q=nh*nh*(a2-1.)+1.;float spec=a2/(3.14159*q*q);float k=(rough+1.)*(rough+1.)*.125;float F=.045+.955*pow(max(0.,1.-dot(v,H)),5.);float gloss=spec*F*nl/(4.*mix(nv,1.,k)*mix(nl,1.,k));',
- 'float rib=.5+.5*cos(940.*suit.x+1.3*sin(17.*suit.y));float bundles=.5+.5*cos(156.*suit.x+.65*sin(15.*suit.y));',
- 'float textile=1.-suit.z*(.065*rib+.068*pow(bundles,5.)+.045*(1.-suit.w));',
- 'float x=abs(rest.x),y=rest.y;float seam=1.;',
- 'if(suit.z>.4 && rest.z>.02){',
- 'if(y>.053 && y<.306 && x<.129){float width=.052+.14*y;float edgeDist=abs(x-width);float row=abs(fract((y+.003+.15*x)/.058)-.5)*.058;seam=min(min(x,edgeDist),x<width&&y>.123?row:abs(x-.105+.11*sin(18.*y)*.1));}',
- 'if(y<-.07&&y>-.394){float mid=.11+.025*sin((y+.1)*9.);seam=min(seam,abs(abs(x-mid)-(.016+.024*sin((-y-.06)*9.))));}',
- 'if(y>.285&&y<.43&&x<.17&&rest.z>.05){float pec=pow(abs((x-.085)/.082),2.35)+pow(abs((y-.357-.085*(x-.08))/(.066-.014*(x/.17)*(x/.17))),2.1);seam=min(seam,abs(pec-1.)*.027);}',
- '}',
- 'textile*=.65+.35*smoothstep(.0002,.0032,seam);',
- 'vec3 dye=albedo;',
- 'if(anatomical>1.5)dye=mix(dye,mix(vec3(.5,.68,.06),vec3(.80,1.,.26),suit.w),smoothstep(.24,.72,contour));',
- 'float waist=.046-.072*x;float hem=-.123+.09*x;',
- 'if(x<.206 && y<waist && y>hem){float stitch=min(waist-y,y-hem);float insert=smoothstep(.11,.15,x);vec3 knit=mix(vec3(.215,.227,.259),vec3(.30,.32,.35),insert);if(stitch<.005)knit+=.115; if(y>waist-.021)knit*=.72;dye=mix(knit,dye,smoothstep(.2,.65,contour)*step(.5,anatomical));}',
- 'vec3 lit=dye*textile*diffuse+vec3(.66,.75,.92)*edge+vec3(gloss*1.8)+vec3(.10,.105,.084)*pow(max(dot(n,normalize(vec3(.7,.5,-.6))),0.),5.);gl_FragColor=vec4(lit,1.);}'
-].join('\n');
+const skeletonFragment=(gl.getExtension('OES_standard_derivatives')?'#extension GL_OES_standard_derivatives : enable\n':'')+`+JSON.stringify(relief)+String.raw`;
 function linkSkin(){
  const program=gl.createProgram();
  for(const [type,source] of [[gl.VERTEX_SHADER,skeletonVertex],[gl.FRAGMENT_SHADER,skeletonFragment]]){
@@ -100,7 +66,7 @@ function linkSkin(){
  return program;
 }
 const skinProgram=linkSkin(),skinUniform=name=>gl.getUniformLocation(skinProgram,name);
-const skinU={camera:skinUniform('camera'),bones:skinUniform('bones[0]'),eye:skinUniform('eye'),anatomy:skinUniform('anatomical'),tints:skinUniform('tints[0]'),pick:skinUniform('pickId')};
+const skinU={camera:skinUniform('camera'),bones:skinUniform('bones[0]'),light:skinUniform('light'),eye:skinUniform('eye'),anatomy:skinUniform('anatomical'),tints:skinUniform('tints[0]'),pick:skinUniform('pickId')};
 for(const a of attributes)a.location=gl.getAttribLocation(skinProgram,a.name);
 const rotateVector=(m,v)=>[0,1,2].map(i=>m[i]*v[0]+m[4+i]*v[1]+m[8+i]*v[2]);
 function getRotation(m){return axes(m.slice(0,3),m.slice(4,7),m.slice(8,11),[0,0,0])}
@@ -168,11 +134,11 @@ function applyPose(pose){
  skinMatrices=transforms;
  for(let j=0;j<transforms.length;j++)palette.set(transforms[j],j*16);
 }
-let glow=1;function drawSkin(camera,eye,picking){
+let glow=1;function drawSkin(camera,eye,picking,azimuth){
  if(!rigPose)return;
  gl.useProgram(skinProgram);
  gl.uniformMatrix4fv(skinU.camera,false,camera);gl.uniformMatrix4fv(skinU.bones,false,palette);
- gl.uniform3fv(skinU.eye,eye);gl.uniform1f(skinU.anatomy,anatomy?(exploring?2:1):0);
+ gl.uniform3fv(skinU.eye,eye);gl.uniform3fv(skinU.light,unit([.66*sin(azimuth+.72),.72,.66*cos(azimuth+.72)]));gl.uniform1f(skinU.anatomy,anatomy?(exploring?2:1):0);
  const main=primaryRegions||regionFamilies[primary]||[primary],helper=secondaryRegions||regionFamilies[secondary]||[secondary];
  gl.uniform1fv(skinU.tints,new Float32Array([0,...groups.map(g=>(g===selected||(selected==='Chest'&&g==='Upper chest'))?2*glow:main.includes(g)?2:helper.includes(g)?1:0)]));
  for(const a of attributes){if(a.location<0)continue;gl.enableVertexAttribArray(a.location);gl.bindBuffer(gl.ARRAY_BUFFER,a.buffer);gl.vertexAttribPointer(a.location,a.size,a.type,a.normalized,a.stride,0)}

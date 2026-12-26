@@ -1,14 +1,15 @@
+import { Target, useReducedMotion, useLayout, useViewport } from './design';
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  AccessibilityInfo,
   Animated,
   Easing,
   Linking,
+  Modal,
+  KeyboardAvoidingView,
+  ScrollView,
   Platform,
-  Pressable,
   Text,
   View,
-  useWindowDimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Feather from '@expo/vector-icons/Feather';
@@ -19,50 +20,29 @@ import { useSteps } from './StepCounter';
 import { total, week } from './stepModel';
 import { useLocale } from './language';
 
-function useReducedMotion() {
-  const [reduced, reduce] = useState(true);
-  useEffect(() => {
-    void AccessibilityInfo.isReduceMotionEnabled().then(reduce);
-    const sub = AccessibilityInfo.addEventListener(
-      'reduceMotionChanged',
-      reduce,
-    );
-    return () => sub.remove();
-  }, []);
-  return reduced;
-}
-
 function Dial({
+  fraction,
   size,
   value,
   running,
   reduced,
   caption,
 }: {
+  fraction: number;
   size: number;
   value: number;
   running: boolean;
   reduced: boolean;
   caption: string;
 }) {
-  const spin = useRef(new Animated.Value(0)).current;
   const pulse = useRef(new Animated.Value(0)).current;
   const beat = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     if (reduced || !running) {
-      spin.setValue(0);
+      beat.setValue(1);
       pulse.setValue(0);
       return;
     }
-    const orbit = Animated.loop(
-      Animated.timing(spin, {
-        toValue: 1,
-        duration: 12500,
-        useNativeDriver: true,
-        easing: Easing.linear,
-        isInteraction: false,
-      }),
-    );
     const glow = Animated.loop(
       Animated.sequence(
         [1, 0].map((toValue) =>
@@ -76,15 +56,17 @@ function Dial({
         ),
       ),
     );
-    orbit.start();
+
     glow.start();
     return () => {
-      orbit.stop();
       glow.stop();
     };
   }, [running, reduced]);
   useEffect(() => {
-    if (reduced) return;
+    if (reduced) {
+      beat.setValue(1);
+      return;
+    }
     beat.setValue(0.92);
     const bounce = Animated.spring(beat, {
       toValue: 1,
@@ -99,6 +81,15 @@ function Dial({
   const lime = '#c2ff39';
   return (
     <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={caption + ', ' + value + ' steps'}
+      accessibilityValue={{
+        min: 0,
+        max: 100,
+        now: Math.round(100 * fraction),
+        text: Math.round(100 * fraction) + '% of 7-day high',
+      }}
       style={{
         width: size,
         height: size,
@@ -174,7 +165,9 @@ function Dial({
             color: '#b4c2ac',
             fontWeight: '700',
             fontSize: 11,
-            letterSpacing: 1.7,
+            letterSpacing: 1.1,
+            textAlign: 'center',
+            maxWidth: '85%',
           }}
         >
           {caption}
@@ -186,14 +179,6 @@ function Dial({
           position: 'absolute',
           width: size,
           height: size,
-          transform: [
-            {
-              rotate: spin.interpolate({
-                inputRange: [0, 1],
-                outputRange: ['0deg', '360deg'],
-              }),
-            },
-          ],
         }}
       >
         {Array.from({ length: 60 }, (_, i) => (
@@ -209,11 +194,10 @@ function Dial({
             <View
               style={{
                 width: i % 5 ? 2 : 3,
-                height: i % 5 ? 7 : 14,
+                height: i % 5 ? 10 : 14,
                 borderRadius: 2,
                 backgroundColor:
-                  i < 8 || i === 30 ? lime : i % 5 ? '#414937' : '#8f9c84',
-                opacity: i < 8 ? 1 - i * 0.075 : 1,
+                  i < Math.round(fraction * 60) ? lime : i % 5 ? '#394237' : '#707C6B',
               }}
             />
           </View>
@@ -259,7 +243,7 @@ function Bar({
         style={{
           height: 58,
           borderRadius: 10,
-          backgroundColor: selected ? c.accent : c.muted,
+          backgroundColor: selected ? c.signal : c.chart,
           transform: [
             {
               translateY: rise.interpolate({
@@ -275,21 +259,28 @@ function Bar({
 }
 
 export function StepsScreen() {
-  const { log, status, busy, hardware, select, warning, setManual, reload } =
+  const { log, status, busy, resumeMode, hardware, select, warning, setManual, reload } =
     useSteps();
   const c = usePalette(),
     reduced = useReducedMotion(),
     locale = useLocale();
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useViewport();
+  const { small, wide } = useLayout();
+  const [saved, confirm] = useState(false);
+
   const [chosen, choose] = useState(''),
     [edit, setEdit] = useState<string | null>(null);
-  useEffect(() => { setEdit(null); }, [log.day]);
+  useEffect(() => {
+    setEdit(null);
+    confirm(false);
+  }, [log.day]);
   const days = week(),
     key = days.includes(chosen) ? chosen : log.day;
   const today = key === log.day,
     row = log.days[key] ?? { sensor: 0, manual: 0, motion: 0 };
   const running = status === 'counting' || status === 'waiting';
-  const motion = log.mode === 'motion' || (log.mode === 'off' && !hardware);
+  const motion =
+    log.mode === 'motion' || (log.mode === 'off' && (!hardware || resumeMode === 'motion'));
   const sums = days.map((d) => (log.days[d] ? total(log.days[d]) : 0));
   const peak = Math.max(1, ...sums);
   const date = new Date(key).toLocaleDateString(locale, {
@@ -310,12 +301,14 @@ export function StepsScreen() {
             ? 'Pause tracking'
             : status === 'denied'
               ? 'Allow physical activity'
-              : motion
-                ? 'Start motion estimate'
-                : 'Start counting';
+              : resumeMode
+                ? 'Resume tracking'
+                : motion
+                  ? 'Start motion estimate'
+                  : 'Start counting';
   const caption = {
     loading: 'Loading',
-    off: 'Paused',
+    off: resumeMode ? 'Paused' : 'Not tracking',
     connecting: 'Connecting',
     waiting: 'Waiting for steps',
     counting: motion ? 'Motion estimate' : 'Step sensor',
@@ -329,6 +322,7 @@ export function StepsScreen() {
       reload();
       return;
     }
+
     void select(running ? 'off' : mode);
   }
   if (status === 'loading' || status === 'error')
@@ -336,9 +330,7 @@ export function StepsScreen() {
       <Page>
         <Label>STEPS</Label>
         <Body>
-          {status === 'error'
-            ? 'Your saved steps could not be opened.'
-            : 'Opening steps…'}
+          {status === 'error' ? 'Your saved steps could not be opened.' : 'Opening steps…'}
         </Body>
         {status === 'error' && <Button title="Retry" onPress={reload} />}
       </Page>
@@ -351,11 +343,13 @@ export function StepsScreen() {
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 8,
+          flexWrap: 'wrap',
         }}
       >
         <Text
           style={{
             fontSize: 30,
+            flexShrink: 1,
             fontWeight: '900',
             letterSpacing: -1,
             color: c.ink,
@@ -382,22 +376,26 @@ export function StepsScreen() {
               backgroundColor: running ? '#92d829' : c.muted,
             }}
           />
-          <Text style={{ color: c.ink, fontSize: 12, fontWeight: '700' }}>
-            {caption}
-          </Text>
+          <Text style={{ color: c.ink, fontSize: 12, fontWeight: '700' }}>{caption}</Text>
         </View>
       </View>
       <LinearGradient
         colors={['#161b15', '#090b0b', '#171a18']}
-        style={{ borderRadius: 28, padding: 16, gap: 16 }}
+        style={{ borderRadius: 24, padding: 16, gap: 12, borderWidth: 1, borderColor: c.line }}
       >
         <Dial
-          size={Math.min(306, width - 80, Math.max(218, height * 0.345))}
+          fraction={total(row) / peak}
+          size={Math.min(wide ? 280 : 242, width - 76, Math.max(190, height * 0.275))}
           value={total(row)}
           caption={today ? 'STEPS TODAY' : date.toUpperCase()}
           running={today && running}
           reduced={reduced}
         />
+        <Text style={{ textAlign: 'center', fontSize: 13, color: '#D4DECC', fontWeight: '600' }}>
+          {sums.some(Boolean)
+            ? '7-day high  ·  ' + peak.toLocaleString() + ' steps'
+            : 'No steps recorded in the last 7 days'}
+        </Text>
         {!today ? (
           <Button
             title="Back to today"
@@ -411,13 +409,7 @@ export function StepsScreen() {
           canRead && (
             <Button
               title={action}
-              icon={
-                running
-                  ? 'pause'
-                  : status === 'unavailable'
-                    ? 'refresh-cw'
-                    : 'play'
-              }
+              icon={running ? 'pause' : status === 'unavailable' ? 'refresh-cw' : 'play'}
               disabled={busy || status === 'connecting'}
               onPress={run}
             />
@@ -432,7 +424,9 @@ export function StepsScreen() {
           }}
         >
           {!today
-            ? log.days[key] ? 'This day is saved on your phone.' : 'No steps were recorded on this day.'
+            ? log.days[key]
+              ? 'This day is saved on your phone.'
+              : 'No steps were recorded on this day.'
             : !canRead
               ? 'Enter steps from your phone or watch below.'
               : status === 'denied'
@@ -442,35 +436,97 @@ export function StepsScreen() {
                     ? 'No motion data received. Try again or enter a count below.'
                     : 'The step sensor did not start. Try the motion estimate below.'
                   : motion
-                    ? 'Carry your phone while walking. Keep GYMFLOW open and the screen on. Counting begins after three rhythmic steps.'
+                    ? 'Keep GYMFLOW open and the screen on. Walk three steady steps to begin.'
                     : status === 'waiting'
                       ? 'Walk with your phone. Android may send the first reading after several steps.'
                       : 'Uses the Android step sensor. Counts can arrive in batches. Background coverage varies by phone.'}
         </Text>
       </LinearGradient>
+      {today &&
+        (edit === null ? (
+          <Button
+            secondary
+            title={row.manual ? 'Edit manual steps' : 'Add steps manually'}
+            icon="edit-3"
+            onPress={() => {
+              confirm(false);
+              setEdit(row.manual ? String(row.manual) : '');
+            }}
+          />
+        ) : (
+          <Modal
+            visible
+            transparent
+            animationType={reduced ? 'none' : 'fade'}
+            onRequestClose={() => setEdit(null)}
+          >
+            <KeyboardAvoidingView
+              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+              style={{ flex: 1, justifyContent: 'center', backgroundColor: '#000A', padding: 16 }}
+            >
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                style={{
+                  flexGrow: 0,
+                  backgroundColor: c.surface,
+                  borderRadius: 22,
+                  width: '100%',
+                  maxWidth: 460,
+                  alignSelf: 'center',
+                }}
+                contentContainerStyle={{ padding: 18, gap: 12 }}
+              >
+                <Text
+                  accessibilityRole="header"
+                  style={{ fontSize: 21, fontWeight: '700', color: c.ink }}
+                >
+                  Manual steps
+                </Text>
+                <Body>
+                  Enter only steps missed by this phone. This replaces today’s manual entry. Enter 0
+                  to remove it.
+                </Body>
+                <Field
+                  autoFocus
+                  value={edit}
+                  maxLength={6}
+                  keyboardType="number-pad"
+                  onChangeText={setEdit}
+                  placeholder="Manual steps"
+                  returnKeyType="done"
+                />
+                <Button
+                  title="Save manual steps"
+                  disabled={!/^\d{1,6}$/.test(edit)}
+                  onPress={() => {
+                    setManual(Number(edit), key);
+                    confirm(true);
+                    setEdit(null);
+                  }}
+                />
+                <Button secondary title="Cancel" onPress={() => setEdit(null)} />
+              </ScrollView>
+            </KeyboardAvoidingView>
+          </Modal>
+        ))}
+      {today && saved && !warning && (
+        <Text accessibilityLiveRegion="polite" style={{ color: c.signal, fontWeight: '600' }}>
+          Manual count updated
+        </Text>
+      )}
       {status === 'denied' && (
-        <Button
-          secondary
-          title="Android settings"
-          onPress={() => void Linking.openSettings()}
-        />
+        <Button secondary title="Android settings" onPress={() => void Linking.openSettings()} />
       )}
       {canRead && hardware && status !== 'denied' && (
         <Button
           secondary
           disabled={busy}
-          title={
-            motion ? 'Use Android step sensor' : 'Use motion estimate instead'
-          }
+          title={motion ? 'Use Android step sensor' : 'Use motion estimate instead'}
           onPress={() => void select(motion ? 'sensor' : 'motion')}
         />
       )}
       {status === 'unavailable' && log.mode !== 'off' && (
-        <Button
-          secondary
-          title="Turn tracking off"
-          onPress={() => void select('off')}
-        />
+        <Button secondary title="Turn tracking off" onPress={() => void select('off')} />
       )}
       {!!warning && <Body>{warning}</Body>}
       <View
@@ -481,7 +537,9 @@ export function StepsScreen() {
         }}
       >
         <Label>LAST 7 DAYS</Label>
-        <Text style={{ color: c.muted, fontSize: 13 }}>{date}</Text>
+        <Text style={{ color: c.ink, fontSize: 14, fontWeight: '700' }}>
+          {sums.reduce((a, b) => a + b, 0).toLocaleString()} total
+        </Text>
       </View>
       <View
         style={{
@@ -491,7 +549,7 @@ export function StepsScreen() {
         }}
       >
         {days.map((day, i) => (
-          <Pressable
+          <Target
             key={day}
             accessibilityRole="button"
             accessibilityState={{ selected: key === day }}
@@ -499,6 +557,7 @@ export function StepsScreen() {
             onPress={() => {
               choose(day === log.day ? '' : day);
               setEdit(null);
+              confirm(false);
               void Haptics.selectionAsync().catch(() => {});
             }}
             style={{
@@ -510,11 +569,14 @@ export function StepsScreen() {
               paddingVertical: 10,
             }}
           >
-            <Bar
-              fraction={sums[i] / peak}
-              reduced={reduced}
-              selected={key === day}
-            />
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={{ fontSize: 12, color: c.ink, fontWeight: '700' }}
+            >
+              {sums[i] ? sums[i].toLocaleString() : '–'}
+            </Text>
+            <Bar fraction={sums[i] / peak} reduced={reduced} selected={key === day} />
             <Text
               style={{
                 color: key === day ? c.ink : c.muted,
@@ -522,9 +584,9 @@ export function StepsScreen() {
                 fontSize: 12,
               }}
             >
-              {new Date(day).toLocaleDateString(locale, { weekday: 'short' })}
+              {new Date(day).toLocaleDateString(locale, { weekday: small ? 'narrow' : 'short' })}
             </Text>
-          </Pressable>
+          </Target>
         ))}
       </View>
       <View
@@ -537,10 +599,7 @@ export function StepsScreen() {
       >
         <Label>{today ? 'TODAY’S SOURCES' : date.toUpperCase()}</Label>
         {(['sensor', 'motion', 'manual'] as const).map((src, i) => (
-          <View
-            key={src}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}
-          >
+          <View key={src} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Feather
               name={(['smartphone', 'activity', 'edit-3'] as const)[i]}
               color={c.muted}
@@ -549,47 +608,12 @@ export function StepsScreen() {
             <Text style={{ flex: 1, color: c.ink, fontWeight: '600' }}>
               {['Phone sensor', 'Motion estimate', 'Manual steps'][i]}
             </Text>
-            <Text style={{ color: c.ink, fontWeight: '800' }}>
-              {row[src].toLocaleString()}
-            </Text>
+            <Text style={{ color: c.ink, fontWeight: '800' }}>{row[src].toLocaleString()}</Text>
           </View>
         ))}
       </View>
-      {today &&
-        (edit === null ? (
-          <Button
-            secondary
-            title={row.manual ? 'Edit manual steps' : 'Add steps manually'}
-            icon="edit-3"
-            onPress={() => setEdit(row.manual ? String(row.manual) : '')}
-          />
-        ) : (
-          <>
-            <Body>
-              Enter only steps missed by this phone. This replaces today’s
-              manual entry. Enter 0 to remove it.
-            </Body>
-            <Field
-              value={edit}
-              maxLength={6}
-              keyboardType="number-pad"
-              onChangeText={setEdit}
-              placeholder="Manual steps"
-            />
-            <Button
-              title="Save manual steps"
-              disabled={!/^\d{1,6}$/.test(edit)}
-              onPress={() => {
-                setManual(Number(edit), key);
-                setEdit(null);
-              }}
-            />
-            <Button secondary title="Cancel" onPress={() => setEdit(null)} />
-          </>
-        ))}
       <Body>
-        Step history stays on this device. Motion estimates can miss steps or
-        count other movement.
+        Step history stays on this device. Motion estimates can miss steps or count other movement.
       </Body>
     </Page>
   );

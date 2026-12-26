@@ -1,3 +1,5 @@
+import { useReducedMotion, dark, useViewport } from '../design';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -8,7 +10,7 @@ import {
   View,
   StyleSheet,
   Modal,
-  SafeAreaView,
+  ScrollView,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as FS from 'expo-file-system/legacy';
@@ -19,14 +21,7 @@ import { ThemeContext, Button, Card, Field, Page, Row, T } from '../trainingUi';
 import { imagePage } from './imagePage';
 import { vision, type Label } from './camera';
 import { lookupBarcode } from './barcode';
-import {
-  fields,
-  keys,
-  readLabel,
-  labelFood,
-  suggestions,
-  type Draft,
-} from './scanner';
+import { fields, keys, readLabel, labelFood, suggestions, type Draft } from './scanner';
 import type { Food } from './model';
 
 type Mode = 'photo' | 'barcode' | 'label';
@@ -38,13 +33,14 @@ type Props = {
   choose: (foods: Food[]) => void;
 };
 export function FoodScanner(props: Props) {
+  const reduced = useReducedMotion();
   const [mode, setMode] = useState(props.initial),
     [attempt, retry] = useState(0);
   return (
     <Modal
       statusBarTranslucent={false}
       onRequestClose={props.back}
-      animationType="slide"
+      animationType={reduced ? 'none' : 'slide'}
     >
       <ThemeContext.Provider value={false}>
         <SafeAreaView style={{ flex: 1, backgroundColor: '#080c0a' }}>
@@ -70,6 +66,9 @@ function Session({
   choose,
   reset,
 }: Props & { reset: (m: Mode) => void }) {
+  const reduced = useReducedMotion(),
+    { height, width } = useViewport();
+  const landscape = width > height;
   const [permission, ask, refresh] = useCameraPermissions(),
     cam = useRef<CameraView>(null),
     web = useRef<WebView>(null);
@@ -111,12 +110,13 @@ function Session({
         ),
       ),
     );
-    loop.start();
+    if (!reduced) loop.start();
+    else line.setValue(0);
     return () => {
       loop.stop();
       live.current = false;
     };
-  }, []);
+  }, [reduced]);
   useEffect(() => {
     if (!busy) return;
     const timer = setTimeout(() => {
@@ -141,8 +141,7 @@ function Session({
     if (lock.current || !live.current) return;
     start();
     try {
-      const food =
-        foods.find((f) => f.id === 'barcode-' + n) ?? (await lookupBarcode(n));
+      const food = foods.find((f) => f.id === 'barcode-' + n) ?? (await lookupBarcode(n));
       if (live.current) choose([food]);
     } catch (e) {
       problem(e);
@@ -180,15 +179,8 @@ function Session({
       if (r.thumb) return setThumb('data:image/jpeg;base64,' + r.thumb);
       if (typeof r.text === 'string') {
         if (!r.text.trim())
-          throw Error(
-            'No text found. Fill the frame with a well-lit English label.',
-          );
-        setRaw(
-          'OCR confidence ' +
-            r.score +
-            '% · Check against the package\n' +
-            r.text,
-        );
+          throw Error('No text found. Fill the frame with a well-lit English label.');
+        setRaw('OCR confidence ' + r.score + '% · Check against the package\n' + r.text);
         edit(readLabel(r.text));
       } else if (r.images) {
         if (!vision || !FS.cacheDirectory)
@@ -214,10 +206,7 @@ function Session({
                 {
                   ...food,
                   scanNote:
-                    s.label +
-                    ' · ' +
-                    Math.round(s.confidence * 100) +
-                    '% category confidence',
+                    s.label + ' · ' + Math.round(s.confidence * 100) + '% category confidence',
                 },
               ]
             : [];
@@ -242,14 +231,15 @@ function Session({
         setRaw(
           [
             ...new Set(
-              labels.filter(l=>/food|fruit|vegetable|drink|bread|snack|rice|cuisine|dish|meat|egg|dairy|dessert|chocolate|milk|chicken|apple|banana|cookie|biscuit/i.test(l.name))
-                .sort((a, b) => b.confidence - a.confidence)
-                .filter(
-                  (l, i, a) => a.findIndex((v) => v.name === l.name) === i,
+              labels
+                .filter((l) =>
+                  /food|fruit|vegetable|drink|bread|snack|rice|cuisine|dish|meat|egg|dairy|dessert|chocolate|milk|chicken|apple|banana|cookie|biscuit/i.test(
+                    l.name,
+                  ),
                 )
-                .map(
-                  (l) => l.name + ' ' + Math.round(l.confidence * 100) + '%',
-                ),
+                .sort((a, b) => b.confidence - a.confidence)
+                .filter((l, i, a) => a.findIndex((v) => v.name === l.name) === i)
+                .map((l) => l.name + ' ' + Math.round(l.confidence * 100) + '%'),
             ),
           ]
             .slice(0, 6)
@@ -267,10 +257,7 @@ function Session({
     pick((items) =>
       items.some((p) => p.id === f.id)
         ? items.filter((p) => p.id !== f.id)
-        : [
-            ...items,
-            { ...f, scanNote: f.scanNote || 'Photo - manually identified' },
-          ],
+        : [...items, { ...f, scanNote: f.scanNote || 'Photo - manually identified' }],
     );
   }
   const actions = (
@@ -285,28 +272,17 @@ function Session({
       <Page>
         {actions}
         {thumb ? (
-          <Image
-            source={{ uri: thumb }}
-            resizeMode="contain"
-            style={{ height: 170 }}
-          />
+          <Image source={{ uri: thumb }} resizeMode="contain" style={{ height: 170 }} />
         ) : null}
         {!!error && <T>{error}</T>}
         {matches && (
           <Card>
-            <T kind="h">
-              {matches.length ? 'Check each food' : 'No exact food match'}
-            </T>
+            <T kind="h">{matches.length ? 'Check each food' : 'No exact food match'}</T>
             <T kind="dim">{raw || 'No reliable visual category. Choose the items below.'}</T>
             <T>
-              Select foods you recognize. For a specific brand, scan its barcode
-              or printed label.
+              Select foods you recognize. For a specific brand, scan its barcode or printed label.
             </T>
-            <Field
-              placeholder="Search foods and recipes"
-              value={query}
-              onChangeText={type}
-            />
+            <Field placeholder="Search foods and recipes" value={query} onChangeText={type} />
             {!query && (
               <>
                 <T kind="dim">Add by hand</T>
@@ -341,11 +317,7 @@ function Session({
                   ...picked,
                   ...matches,
                   ...foods
-                    .filter(
-                      (f) =>
-                        query &&
-                        f.name.toLowerCase().includes(query.toLowerCase()),
-                    )
+                    .filter((f) => query && f.name.toLowerCase().includes(query.toLowerCase()))
                     .slice(0, 12),
                 ].map((f) => [f.id, f]),
               ).values(),
@@ -363,7 +335,7 @@ function Session({
               );
             })}
             <Button
-              active
+              primary
               disabled={!picked.length}
               title={'Review portions · ' + picked.length}
               onPress={() => choose(picked)}
@@ -379,11 +351,7 @@ function Session({
               value={draft.name}
               onChangeText={(name) => edit({ ...draft, name })}
             />
-            <T>
-              {draft.basis
-                ? 'Reference column'
-                : 'Choose one column and enter its values'}
-            </T>
+            <T>{draft.basis ? 'Reference column' : 'Choose one column and enter its values'}</T>
             <Row>
               {['100 g', 'Serving'].map((basis) => (
                 <Button
@@ -415,9 +383,7 @@ function Session({
                   keyboardType="decimal-pad"
                   placeholder="Unknown"
                   value={draft.values[k] ?? ''}
-                  onChangeText={(v) =>
-                    edit({ ...draft, values: { ...draft.values, [k]: v } })
-                  }
+                  onChangeText={(v) => edit({ ...draft, values: { ...draft.values, [k]: v } })}
                 />
               </View>
             ))}
@@ -433,12 +399,10 @@ function Session({
               value={draft.allergens}
               onChangeText={(allergens) => edit({ ...draft, allergens })}
             />
-            <T>
-              Check allergens on the original package. Scans may miss warnings.
-            </T>
+            <T>Check allergens on the original package. Scans may miss warnings.</T>
             {!!error && <T>{error}</T>}
             <Button
-              active
+              primary
               title="Review portion"
               onPress={() => {
                 try {
@@ -461,8 +425,70 @@ function Session({
         </Row>
       </Page>
     );
+  const viewfinder = (
+    <View
+      style={{
+        flex: 1,
+        minHeight: landscape ? 130 : Math.min(260, height * 0.28),
+        justifyContent: 'center',
+        padding: permission?.granted ? 26 : 12,
+      }}
+    >
+      {permission?.granted ? (
+        <View
+          style={{
+            height: '85%',
+            borderWidth: 2,
+            borderColor: '#c2ff39',
+            borderRadius: 26,
+            overflow: 'hidden',
+          }}
+        >
+          <Animated.View
+            style={{
+              height: 2,
+              backgroundColor: '#c2ff39',
+              transform: [
+                {
+                  translateY: line.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [12, 124],
+                  }),
+                },
+              ],
+            }}
+          />
+        </View>
+      ) : (
+        <Card>
+          <T kind="h">
+            {mode === 'label'
+              ? 'Read a nutrition label'
+              : mode === 'barcode'
+                ? 'Scan a barcode'
+                : 'Scan a meal'}
+          </T>
+          <T kind="dim">
+            {mode === 'barcode'
+              ? 'Allow the camera or type the code below.'
+              : 'Use your camera, choose a photo or search foods by name. Images stay on your phone.'}
+          </T>
+          <Button
+            primary
+            icon="camera"
+            title={permission?.canAskAgain === false ? 'Open camera settings' : 'Allow camera'}
+            onPress={() =>
+              permission?.canAskAgain === false
+                ? void Linking.openSettings()
+                : void ask().catch(problem)
+            }
+          />
+        </Card>
+      )}
+    </View>
+  );
   return (
-    <View style={{ flex: 1, paddingVertical: 16, gap: 10 }}>
+    <View style={{ flex: 1, backgroundColor: dark.bg }}>
       {permission?.granted && (
         <CameraView
           ref={cam}
@@ -473,119 +499,88 @@ function Session({
           barcodeScannerSettings={{
             barcodeTypes: ['ean8', 'ean13', 'upc_a', 'upc_e', 'itf14'],
           }}
-          onBarcodeScanned={
-            mode === 'barcode' ? (e) => void barcode(e.data) : undefined
-          }
+          onBarcodeScanned={mode === 'barcode' ? (e) => void barcode(e.data) : undefined}
         />
       )}
-      <View style={panel}>
-        <Row>
-          <Button title="Close" onPress={back} />
-          <Button
-            title={torch ? 'Flash off' : 'Flash on'}
-            onPress={() => flash(!torch)}
-          />
-          <Button title="Search" onPress={search} />
-        </Row>
-        <Row>
-          {(['photo', 'barcode', 'label'] as const).map((m) => (
-            <Button
-              key={m}
-              active={mode === m}
-              title={{ photo: 'Plate', barcode: 'Barcode', label: 'Label' }[m]}
-              onPress={() => reset(m)}
-            />
-          ))}
-        </Row>
-      </View>
-      <View style={{ flex: 1, justifyContent: 'center', padding: 26 }}>
-        {permission?.granted ? (
-          <View
-            style={{
-              height: '85%',
-              borderWidth: 2,
-              borderColor: '#c2ff39',
-              borderRadius: 26,
-              overflow: 'hidden',
-            }}
-          >
-            <Animated.View
-              style={{
-                height: 2,
-                backgroundColor: '#c2ff39',
-                transform: [
-                  {
-                    translateY: line.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [12, 124],
-                    }),
-                  },
-                ],
-              }}
-            />
-          </View>
-        ) : (
-          <Button
-            title={
-              permission?.canAskAgain === false
-                ? 'Open camera settings'
-                : 'Allow camera'
-            }
-            onPress={() =>
-              permission?.canAskAgain === false
-                ? void Linking.openSettings()
-                : void ask().catch(problem)
-            }
-          />
-        )}
-      </View>
-      <View style={panel}>
-        <T>
-          {mode === 'barcode'
-            ? 'Point at the code. Only its digits go to Open Food Facts.'
-            : mode === 'label'
-              ? 'Fill the frame with the English nutrition panel.'
-              : 'Show the whole plate. Images stay on this device.'}
-        </T>
-        {mode === 'barcode' ? (
-          <>
-            <Field
-              keyboardType="number-pad"
-              value={code}
-              placeholder="Enter barcode"
-              onChangeText={setCode}
-            />
-            <Button
-              active
-              title="Look up"
-              onPress={() => void barcode(code.trim())}
-            />
-          </>
-        ) : (
-          <>
-            <Button
-              active
-              disabled={!ready || !loaded}
-              title={mode === 'photo' ? 'Identify foods' : 'Read label'}
-              onPress={capture}
-            />
-            <View style={{ height: 46, overflow: 'hidden', borderRadius: 12 }}>
-              <WebView
-                source={source}
-                ref={web}
-                originWhitelist={['*']}
-                onShouldStartLoadWithRequest={(r) =>
-                  r.url === 'about:blank' || r.url.startsWith('data:text/html')
-                }
-                onMessage={(e) => void receive(e.nativeEvent.data)}
-                onError={() => fail('Image reader unavailable. Please retry.')}
-                onRenderProcessGone={() =>
-                  fail('Image too large. Try a smaller image.')
-                }
+      <View style={{ flex: 1, flexDirection: landscape ? 'row' : 'column' }}>
+        {landscape && viewfinder}
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ flexGrow: 1 }}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={panel}>
+            <Row>
+              <Button title="Close" icon="x" onPress={back} />
+              <Button
+                disabled={!permission?.granted}
+                title={torch ? 'Flash off' : 'Flash on'}
+                onPress={() => flash(!torch)}
               />
-            </View>
-          </>
-        )}
+              <Button title="Search" onPress={search} />
+            </Row>
+            <Row>
+              {(['photo', 'barcode', 'label'] as const).map((m) => (
+                <Button
+                  key={m}
+                  active={mode === m}
+                  title={{ photo: 'Plate', barcode: 'Barcode', label: 'Label' }[m]}
+                  onPress={() => reset(m)}
+                />
+              ))}
+            </Row>
+          </View>
+          {!landscape && viewfinder}
+          <View style={panel}>
+            {(permission?.granted || mode === 'barcode') && (
+              <T>
+                {mode === 'barcode'
+                  ? 'Point at the code. Only its digits go to Open Food Facts.'
+                  : mode === 'label'
+                    ? 'Fill the frame with the English nutrition panel.'
+                    : 'Show the whole plate. Images stay on this device.'}
+              </T>
+            )}
+            {mode === 'barcode' ? (
+              <>
+                <Field
+                  keyboardType="number-pad"
+                  value={code}
+                  placeholder="Enter barcode"
+                  onChangeText={setCode}
+                />
+                <Button
+                  primary
+                  disabled={!code.trim()}
+                  title="Look up"
+                  onPress={() => void barcode(code.trim())}
+                />
+              </>
+            ) : (
+              <>
+                <Button
+                  primary
+                  disabled={!permission?.granted || !ready || !loaded}
+                  title={mode === 'photo' ? 'Identify foods' : 'Read label'}
+                  onPress={capture}
+                />
+                <View style={{ height: 46, overflow: 'hidden', borderRadius: 12 }}>
+                  <WebView
+                    source={source}
+                    ref={web}
+                    originWhitelist={['*']}
+                    onShouldStartLoadWithRequest={(r) =>
+                      r.url === 'about:blank' || r.url.startsWith('data:text/html')
+                    }
+                    onMessage={(e) => void receive(e.nativeEvent.data)}
+                    onError={() => fail('Image reader unavailable. Please retry.')}
+                    onRenderProcessGone={() => fail('Image too large. Try a smaller image.')}
+                  />
+                </View>
+              </>
+            )}
+          </View>
+        </ScrollView>
       </View>
       {busy && (
         <View
@@ -613,4 +608,4 @@ function Session({
     </View>
   );
 }
-const panel = { backgroundColor: '#090a0bf2', padding: 14, gap: 10 };
+const panel = { backgroundColor: dark.bg, padding: 12, gap: 9 };

@@ -3,18 +3,8 @@ import { View, Switch } from 'react-native';
 import { Button, Card, Field, Page, Row, T, ThemeContext } from './trainingUi';
 import { DateNav, NutritionDiary } from './wellness/NutritionDiary';
 import { applyReminders } from './wellness/notifications';
-import {
-  categoryLabels,
-  defaultTimes,
-  localDate,
-  offsetDay,
-} from './wellness/model';
-import type {
-  Category,
-  CheckIn,
-  Preferences,
-  WellnessState,
-} from './wellness/model';
+import { categoryLabels, defaultTimes, localDate, offsetDay } from './wellness/model';
+import type { Category, CheckIn, Preferences, WellnessState } from './wellness/model';
 export { emptyWellness, getWellnessSummary } from './wellness/model';
 export type { WellnessState } from './wellness/model';
 type Common = {
@@ -28,11 +18,7 @@ export type WellnessProps = Common & {
   workoutDays?: number[];
   onPlanner?: () => void;
 };
-function Recovery({
-  value,
-  onChange,
-  onPlanner,
-}: { onPlanner?: () => void } & Common) {
+function Recovery({ value, onChange, onPlanner }: { onPlanner?: () => void } & Common) {
   const [day, setDay] = useState(localDate);
   const record = value.recovery[day] ?? {};
   return (
@@ -42,19 +28,15 @@ function Recovery({
       <CheckInForm
         key={day}
         record={record}
-        onSave={(r) =>
-          onChange({ ...value, recovery: { ...value.recovery, [day]: r } })
-        }
+        onSave={(r) => onChange({ ...value, recovery: { ...value.recovery, [day]: r } })}
       />
       <Card>
         <T kind="h">A little movement, if it feels good</T>
         <T kind="dim">
-          Try a seated shoulder roll or gentle ankle circles. Move slowly within
-          a comfortable range. Rest is an option.
+          Try a seated shoulder roll or gentle ankle circles. Move slowly within a comfortable
+          range. Rest is an option.
         </T>
-        {onPlanner && (
-          <Button title="Adjust workout schedule" onPress={onPlanner} />
-        )}
+        {onPlanner && <Button title="Adjust workout schedule" onPress={onPlanner} />}
       </Card>
       <Card>
         <T kind="h">Past seven days</T>
@@ -80,16 +62,8 @@ function Recovery({
     </Page>
   );
 }
-function CheckInForm({
-  record,
-  onSave,
-}: {
-  record: CheckIn;
-  onSave: (r: CheckIn) => void;
-}) {
-  const [sleep, setSleep] = useState(
-      record.sleep === undefined ? '' : String(record.sleep),
-    ),
+function CheckInForm({ record, onSave }: { record: CheckIn; onSave: (r: CheckIn) => void }) {
+  const [sleep, setSleep] = useState(record.sleep === undefined ? '' : String(record.sleep)),
     [energy, setEnergy] = useState(record.energy ?? ''),
     [soreness, setSoreness] = useState(record.soreness ?? '');
   const [water, setWater] = useState(String(record.water ?? 0)),
@@ -99,9 +73,7 @@ function CheckInForm({
   function save() {
     if (
       (sleep.trim() !== '' &&
-        (!Number.isFinite(Number(sleep)) ||
-          Number(sleep) < 0 ||
-          Number(sleep) > 24)) ||
+        (!Number.isFinite(Number(sleep)) || Number(sleep) < 0 || Number(sleep) > 24)) ||
       !/^\d{1,5}$/.test(water)
     ) {
       setMessage('Use 0–24 for sleep hours and whole millilitres for water.');
@@ -189,7 +161,7 @@ function CheckInForm({
           ))}
         </Row>
       </Card>
-      <Button active title="Save check-in" onPress={save} />
+      <Button primary icon="check" title="Save check-in" onPress={save} />
       {!!message && <T>{message}</T>}
     </>
   );
@@ -215,9 +187,7 @@ function ReminderSettings({
       onChange({ ...value, reminders: draft });
       setMessage('Reminder settings saved on this device.');
     } catch (e) {
-      setMessage(
-        e instanceof Error ? e.message : 'Could not schedule reminders.',
-      );
+      setMessage(e instanceof Error ? e.message : 'Could not schedule reminders.');
     } finally {
       setBusy(false);
     }
@@ -225,17 +195,15 @@ function ReminderSettings({
   return (
     <Page>
       <T kind="title">Reminders</T>
-      <T kind="dim">
-        Choose the reminders you want on this phone. Times use the device clock.
-      </T>
+      <T kind="dim">Choose the reminders you want on this phone. Times use the device clock.</T>
       <Card>
         <T kind="h">Quiet hours</T>
         <T>
-          Reminders scheduled inside this window are skipped. Use the same start
-          and end time for no quiet hours.
+          Reminders scheduled inside this window are skipped. Use the same start and end time for no
+          quiet hours.
         </T>
         <Row>
-          <View>
+          <View style={{ flex: 1, minWidth: 100, gap: 5 }}>
             <T>From</T>
             <Field
               editable={!busy}
@@ -246,7 +214,7 @@ function ReminderSettings({
               maxLength={5}
             />
           </View>
-          <View>
+          <View style={{ flex: 1, minWidth: 100, gap: 5 }}>
             <T>Until</T>
             <Field
               editable={!busy}
@@ -276,28 +244,19 @@ function ReminderSettings({
             <T kind="h">{categoryLabels[k]}</T>
           </Row>
           {k === 'summary' && <T kind="dim">Every Sunday</T>}
-          {k === 'timer' && (
-            <T kind="dim">When a rest timer finishes during a workout</T>
-          )}
+          {k === 'timer' && <T kind="dim">When a rest timer finishes during a workout</T>}
           {k !== 'timer' && draft.enabled[k] && (
             <Field
               editable={!busy}
               maxLength={5}
               accessibilityLabel={categoryLabels[k] + ' time'}
               value={draft.times[k] ?? defaultTimes[k]}
-              onChangeText={(t) =>
-                change({ ...draft, times: { ...draft.times, [k]: t } })
-              }
+              onChangeText={(t) => change({ ...draft, times: { ...draft.times, [k]: t } })}
             />
           )}
         </Card>
       ))}
-      <Button
-        active
-        title={busy ? 'Saving…' : 'Save reminders'}
-        disabled={busy}
-        onPress={save}
-      />
+      <Button primary title={busy ? 'Saving…' : 'Save reminders'} disabled={busy} onPress={save} />
       {!!message && <T>{message}</T>}
     </Page>
   );
@@ -314,15 +273,16 @@ export function Wellness({
   return (
     <ThemeContext.Provider value={light}>
       {section === 'nutrition' ? (
-        <NutritionDiary key={startPhoto ? 'photo' : 'diary'} value={value} onChange={onChange} startPhoto={startPhoto} />
+        <NutritionDiary
+          key={startPhoto ? 'photo' : 'diary'}
+          value={value}
+          onChange={onChange}
+          startPhoto={startPhoto}
+        />
       ) : section === 'recovery' ? (
         <Recovery value={value} onChange={onChange} onPlanner={onPlanner} />
       ) : (
-        <ReminderSettings
-          value={value}
-          onChange={onChange}
-          workoutDays={workoutDays}
-        />
+        <ReminderSettings value={value} onChange={onChange} workoutDays={workoutDays} />
       )}
     </ThemeContext.Provider>
   );

@@ -57,6 +57,8 @@ ring=(adj+adj.T).tocsr()
 degree=np.maximum(1,ring.sum(1).A1)[:,None]
 for factor in (.26,-.21):
     v+=factor*(ring@v/degree-v)
+from sculpt import sculpt
+sculpt(v,ring,degree)
 normal=np.zeros_like(v)
 face_norm=np.cross(v[faces[:,1]]-v[faces[:,0]],v[faces[:,2]]-v[faces[:,0]])
 for j in range(3):np.add.at(normal,faces[:,j],face_norm)
@@ -147,15 +149,17 @@ regions[broad=='Core']='Abdominals'
 regions[(broad=='Core')&(ax>.058+.12*np.abs(y-.18))]='Obliques'
 groups=['Chest','Upper chest','Front deltoids','Side deltoids','Rear deltoids','Trapezius','Latissimus dorsi','Upper back','Lower back','Biceps','Triceps','Forearms','Abdominals','Obliques','Glutes','Quadriceps','Hamstrings','Calves']
 group=np.array([groups.index(r)+1 for r in regions],dtype=np.uint8)
-regions[(ax<.145)&(y>.295)&(y<.421)&(z>.066)&(ax>.008)]='Chest'
-group=np.array([groups.index(r)+1 for r in regions],dtype=np.uint8)
 neutral=(y>.482)|((y>.435)&(ax<.061))|((y>-.066)&(y<.064)&(ax<.121)&(z>.032))|((arm>.7)&(y<-.064))|(y<-.794)
 group[neutral]=0
 # Consistent closed outlines for paired pecs and the deltoid insertion.
-pec=((np.abs((ax-.085)/.082)**2.35+np.abs((y-.357-.085*(ax-.08))/(.066-.014*(ax/.17)**2))**2.1)<1)&(z>.043)
+pec=((np.abs((ax-.091)/.089)**2.45+np.abs((y-.375+.14*(ax-.073))/(.076-.026*(ax/.18)**3))**2.35)<1)&(z>.044)
 group[(group<=2)&(group>0)&~pec]=0
 group[pec]=1
-group[pec&(y>.389)]=2
+group[pec&(y>.411)]=2
+group[(arm>.65)&(y<.18)&(y>-.047)]=12
+group[(arm>.65)&(y>=.18)&(y<.34)]=np.where(z[(arm>.65)&(y>=.18)&(y<.34)]>.008,10,11)
+group[(y<-.389)&(y>-.758)&(ax<.21)]=18
+group[(y<-.055)&(y>=-.389)&(ax<.205)]=np.where(z[(y<-.055)&(y>=-.389)&(ax<.205)]>.003,16,17)
 group[(arm>.65)&(y<-.047)]=0
 ordered=np.sort(scores,axis=1)
 bellies=np.sort(np.stack(bellies,axis=1),axis=1)
@@ -167,7 +171,7 @@ adjacent=np.roll(faces,1,axis=1).ravel()
 border=(group[faces.ravel()]!=group[adjacent])&~np.isin(group[adjacent],[1,2])
 definition[np.unique(faces.ravel()[border])]*=.89
 # Soft anatomical relief baked into the suit, excluding the head and hands.
-v+=normal*(.004*definition*(group>0))[:,None]
+v+=normal*(.0015*definition*(group>0))[:,None]
 normal[:]=0
 face_norm=np.cross(v[faces[:,1]]-v[faces[:,0]],v[faces[:,2]]-v[faces[:,0]])
 for j in range(3):np.add.at(normal,faces[:,j],face_norm)

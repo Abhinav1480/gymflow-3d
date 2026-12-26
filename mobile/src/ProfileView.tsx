@@ -1,7 +1,8 @@
+import { Target } from './design';
 import Feather from '@expo/vector-icons/Feather';
-import {usePalette} from './ui';
-import {useTranslate} from './language';
-import {Pressable,View} from 'react-native';
+import { usePalette } from './ui';
+import { useTranslate } from './language';
+import { Pressable, View } from 'react-native';
 import React, { useEffect, useState } from 'react';
 import { Alert, Linking, Platform, Share, Text } from 'react-native';
 import * as FS from 'expo-file-system/legacy';
@@ -45,7 +46,8 @@ export default function ProfileView({
   remove: () => Promise<void>;
   logout: () => Promise<void>;
 }) {
-  const palette=usePalette(),tr=useTranslate();
+  const palette = usePalette(),
+    tr = useTranslate();
   const [email, em] = useState(''),
     [password, pw] = useState(''),
     [playlist, pl] = useState(j.playlist),
@@ -70,8 +72,7 @@ export default function ProfileView({
       : await cloud.auth.signInWithPassword(credentials);
     if (r.error) throw r.error;
     pw('');
-    if (!r.data.session)
-      setMsg('Check your email to confirm your account, then sign in here.');
+    if (!r.data.session) setMsg('Check your email to confirm your account, then sign in here.');
   };
   async function exportJournal() {
     const uri = FS.cacheDirectory + 'gymflow-journal.json';
@@ -86,9 +87,7 @@ export default function ProfileView({
   }
   async function push() {
     if (!cloud || !session) return;
-    const id =
-      Constants.easConfig?.projectId ??
-      Constants.expoConfig?.extra?.eas?.projectId;
+    const id = Constants.easConfig?.projectId ?? Constants.expoConfig?.extra?.eas?.projectId;
     if (!id)
       throw new Error(
         'This build needs an EAS project ID and push credentials. Local reminders are available.',
@@ -100,8 +99,7 @@ export default function ProfileView({
       });
     const p = await Notifications.requestPermissionsAsync();
     if (!p.granted) throw new Error('Notification permission was declined.');
-    const token = (await Notifications.getExpoPushTokenAsync({ projectId: id }))
-      .data;
+    const token = (await Notifications.getExpoPushTokenAsync({ projectId: id })).data;
     const { error } = await cloud.rpc('register_push_device', {
       device_token: token,
       device_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -112,13 +110,32 @@ export default function ProfileView({
   }
   return (
     <Page>
-      <View style={{flexDirection:'row',alignItems:'center',gap:12}}><View style={{backgroundColor:palette.accent,width:54,height:54,borderRadius:27,alignItems:'center',justifyContent:'center'}}><Text style={{color:palette.accentInk,fontWeight:'900',fontSize:22}}>{j.profile.name.trim().slice(0,1).toUpperCase()}</Text></View><View style={{flex:1}}>
-      <Title>{j.profile.name}</Title></View></View>
-      <Body>
-        {j.profile.location} training · {j.profile.experience} ·{' '}
-        {j.profile.duration} minutes
-      </Body>
-      <Button title="Edit training profile" icon="edit-3" onPress={edit} />
+      <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View
+            style={{
+              backgroundColor: palette.accent,
+              width: 54,
+              height: 54,
+              borderRadius: 27,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Text style={{ color: palette.accentInk, fontWeight: '900', fontSize: 22 }}>
+              {j.profile.name.trim().slice(0, 1).toUpperCase()}
+            </Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Label>TRAINING PROFILE</Label>
+            <Title>{j.profile.name}</Title>
+          </View>
+        </View>
+        <Body>
+          {j.profile.location} training · {j.profile.experience} · {j.profile.duration} minutes
+        </Body>
+        <Button title="Edit training profile" icon="edit-3" onPress={edit} />
+      </Card>
       <Card>
         <Label>TRAINING TOOLS</Label>
         {(
@@ -130,16 +147,35 @@ export default function ProfileView({
             ['Achievements', 'achievements'],
             ['Reminder schedule', 'reminders'],
           ] as const
-        ).map(([title, s],i) => (
-          <Pressable key={s} accessibilityRole="button" style={{flexDirection:'row',gap:14,alignItems:'center',minHeight:46}} onPress={()=>go(s)}>
-<Feather name={(['bar-chart-2','moon','message-circle','video','award','bell'] as const)[i]} size={18} color={palette.muted}/>
-<Text style={{fontWeight:'600',color:palette.ink,flex:1,fontSize:15}}>{tr(title)}</Text>
-<Feather name="chevron-right" size={16} color={palette.muted}/></Pressable>
+        ).map(([title, s], i) => (
+          <Target
+            key={s}
+            accessibilityRole="button"
+            style={{ flexDirection: 'row', gap: 14, alignItems: 'center', minHeight: 46 }}
+            onPress={() => go(s)}
+          >
+            <Feather
+              name={
+                (['bar-chart-2', 'moon', 'message-circle', 'video', 'award', 'bell'] as const)[i]
+              }
+              size={18}
+              color={palette.signal}
+            />
+            <Text style={{ fontWeight: '600', color: palette.ink, flex: 1, fontSize: 15 }}>
+              {tr(title)}
+            </Text>
+            <Feather name="chevron-right" size={16} color={palette.muted} />
+          </Target>
         ))}
       </Card>
       <Card>
         <Label>SETTINGS</Label>
-        <Button secondary title="Application updates" onPress={() => go('updates')}/>
+        <Button
+          secondary
+          icon="download-cloud"
+          title="Application updates"
+          onPress={() => go('updates')}
+        />
         <Label>APPEARANCE</Label>
         <Choices
           options={['Dark', 'Light']}
@@ -155,20 +191,12 @@ export default function ProfileView({
       </Card>
       <Card>
         <Label>WORKOUT PLAYLIST</Label>
-        <Field
-          placeholder="https://…"
-          value={playlist}
-          onChangeText={pl}
-          autoCapitalize="none"
-        />
+        <Field placeholder="https://…" value={playlist} onChangeText={pl} autoCapitalize="none" />
         <Button
           secondary
           title="Save playlist link"
           onPress={() => {
-            if (
-              playlist &&
-              !/^https:\/\/[\w.-]+(?:[/?#]|$)/i.test(playlist.trim())
-            ) {
+            if (playlist && !/^https:\/\/[\w.-]+(?:[/?#]|$)/i.test(playlist.trim())) {
               setMsg('Enter a secure https playlist URL.');
               return;
             }
@@ -177,10 +205,7 @@ export default function ProfileView({
           }}
         />
         {!!j.playlist && (
-          <Button
-            title="Open playlist"
-            onPress={() => run(() => Linking.openURL(j.playlist))}
-          />
+          <Button title="Open playlist" onPress={() => run(() => Linking.openURL(j.playlist))} />
         )}
       </Card>
       <HealthExport history={j.training.history} />
@@ -192,12 +217,7 @@ export default function ProfileView({
         {cloud ? (
           session ? (
             <>
-              <Button
-                secondary
-                title="Sync now"
-                disabled={busy}
-                onPress={() => run(sync)}
-              />
+              <Button secondary title="Sync now" disabled={busy} onPress={() => run(sync)} />
               <Button
                 secondary
                 title="Enable remote notifications"
@@ -210,10 +230,8 @@ export default function ProfileView({
                 disabled={busy}
                 onPress={() =>
                   run(async () => {
-                    const token =
-                      await SecureStore.getItemAsync('gymflow.push');
-                    if (!token)
-                      throw new Error('Enable remote notifications first.');
+                    const token = await SecureStore.getItemAsync('gymflow.push');
+                    if (!token) throw new Error('Enable remote notifications first.');
                     const result = await cloud!.functions.invoke('push-test', {
                       body: { device_token: token },
                     });
@@ -233,18 +251,12 @@ export default function ProfileView({
                 }
                 disabled={busy}
               />
-              <Button
-                secondary
-                title="Sign out"
-                onPress={() => run(logout)}
-                disabled={busy}
-              />
+              <Button secondary title="Sign out" onPress={() => run(logout)} disabled={busy} />
             </>
           ) : (
             <>
               <Body>
-                Sign in to restore your private journal or back up this profile
-                to a new account.
+                Sign in to restore your private journal or back up this profile to a new account.
               </Body>
               <Field
                 placeholder="Email"
@@ -253,12 +265,7 @@ export default function ProfileView({
                 value={email}
                 onChangeText={em}
               />
-              <Field
-                placeholder="Password"
-                secureTextEntry
-                value={password}
-                onChangeText={pw}
-              />
+              <Field placeholder="Password" secureTextEntry value={password} onChangeText={pw} />
               <Button
                 title="Sign in"
                 disabled={busy || !email || !password}
@@ -274,8 +281,8 @@ export default function ProfileView({
           )
         ) : (
           <Body>
-            Cloud accounts require a configured Supabase project. Your journal
-            is saved on this device.
+            Cloud accounts require a configured Supabase project. Your journal is saved on this
+            device.
           </Body>
         )}
         <Button
@@ -286,9 +293,7 @@ export default function ProfileView({
         />
         <Button
           secondary
-          title={
-            session ? 'Delete account and journal' : 'Delete local journal'
-          }
+          title={session ? 'Delete account and journal' : 'Delete local journal'}
           disabled={busy}
           onPress={() =>
             Alert.alert(
@@ -312,4 +317,3 @@ export default function ProfileView({
     </Page>
   );
 }
-
