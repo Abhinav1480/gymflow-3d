@@ -231,7 +231,7 @@ function Form() {
           }
           setError('');
           if (!vision) {
-            setError('Install the native GymFlow build to use on-device vision.');
+            setError('Install the native Forge build to use on-device vision.');
             return;
           }
           try {

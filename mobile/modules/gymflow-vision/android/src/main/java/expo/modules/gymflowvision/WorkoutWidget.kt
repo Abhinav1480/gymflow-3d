@@ -61,7 +61,7 @@ class WorkoutWidget: AppWidgetProvider() {
     val views=RemoteViews(context.packageName,R.layout.gymflow_widget)
     if(plan!=null){
       val count=plan.optInt("count")
-      views.setTextViewText(R.id.gymflow_widget_header,"GYMFLOW   /   "+SimpleDateFormat("EEE d MMM",Locale.getDefault()).format(now.time).uppercase(Locale.getDefault()))
+      views.setTextViewText(R.id.gymflow_widget_header,"FORGE   /   "+SimpleDateFormat("EEE d MMM",Locale.getDefault()).format(now.time).uppercase(Locale.getDefault()))
       views.setTextViewText(R.id.gymflow_widget_title,plan.optString("name"))
       views.setTextViewText(R.id.gymflow_widget_detail,if(count==0)"Recovery day · Open journal" else "$count exercises · Open journal")
     }

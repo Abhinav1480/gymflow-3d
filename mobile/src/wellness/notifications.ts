@@ -23,7 +23,7 @@ const label: Record<Category, string> = {
 async function channelSetup() {
   if (Platform.OS === 'android')
     await Notifications.setNotificationChannelAsync(channel, {
-      name: 'GymFlow reminders',
+      name: 'Forge reminders',
       importance: Notifications.AndroidImportance.DEFAULT,
     });
 }
@@ -111,7 +111,7 @@ export function applyReminders(
       await Notifications.scheduleNotificationAsync({
         identifier,
         content: {
-          title: 'GymFlow 3D',
+          title: 'Forge',
           body: label[job.category],
           data: { owner: channel, category: job.category },
         },
@@ -137,7 +137,7 @@ export async function scheduleRestEnd(
   return Notifications.scheduleNotificationAsync({
     identifier,
     content: {
-      title: 'GymFlow 3D',
+      title: 'Forge',
       body: label.timer,
       data: { owner: channel, category: 'timer' },
     },

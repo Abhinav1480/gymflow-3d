@@ -94,7 +94,7 @@ export default function ProfileView({
       );
     if (Platform.OS === 'android')
       await Notifications.setNotificationChannelAsync('gymflow-reminders', {
-        name: 'GymFlow reminders',
+        name: 'Forge reminders',
         importance: Notifications.AndroidImportance.DEFAULT,
       });
     const p = await Notifications.requestPermissionsAsync();

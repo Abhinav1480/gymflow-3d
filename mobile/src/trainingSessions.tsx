@@ -405,7 +405,7 @@ export function Coach({
         <Card key={i}>
           <T kind="label">YOU</T>
           <T>{m.q}</T>
-          <T kind="label">GYMFLOW</T>
+          <T kind="label">FORGE</T>
           <T>{m.a}</T>
         </Card>
       ))}

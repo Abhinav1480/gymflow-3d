@@ -182,7 +182,7 @@ export function ApplicationUpdates({
   const open = (url: string) => run(() => Linking.openURL(url));
   const restart = () =>
     Alert.alert(
-      'Restart GYMFLOW?',
+      'Restart Forge?',
       'Your saved journal will reopen after the update.',
       [
         { text: 'Later', style: 'cancel' },
@@ -216,7 +216,7 @@ export function ApplicationUpdates({
       <Button secondary title="Back to profile" onPress={back} />
       <Title>Application updates</Title>
       <Body>
-        GYMFLOW {Application.nativeApplicationVersion ?? 'Unknown version'} ·
+        Forge {Application.nativeApplicationVersion ?? 'Unknown version'} ·
         Build {build ?? 'Unknown'}
       </Body>
       <Card>

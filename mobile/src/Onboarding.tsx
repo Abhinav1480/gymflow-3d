@@ -30,7 +30,7 @@ export default function Onboarding({
   }
   return (
     <Page key={step}>
-      <Label>GYMFLOW 3D / STEP {step + 1} OF 3</Label>
+      <Label>FORGE / STEP {step + 1} OF 3</Label>
       <View style={{ flexDirection: 'row', gap: 6 }}>
         {[0, 1, 2].map((n) => (
           <View
@@ -47,7 +47,7 @@ export default function Onboarding({
       {step === 0 && !initial && (
         <Image
           source={require('../assets/equipment.jpg')}
-          accessibilityLabel="GymFlow training equipment"
+          accessibilityLabel="Forge training equipment"
           style={{ width: '100%', height: 145, borderRadius: 18 }}
         />
       )}

@@ -1,15 +1,15 @@
 {
   "expo": {
-    "name": "GYMFLOW 3D",
+    "name": "Forge",
     "slug": "gymflow-3d",
     "scheme": "gymflow",
-    "version": "1.2.1",
+    "version": "1.2.2",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "app.gymflow.training",
-      "versionCode": 4,
+      "versionCode": 5,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/foreground.png",
@@ -27,7 +27,7 @@
     "ios": {
       "bundleIdentifier": "app.gymflow.training",
       "supportsTablet": true,
-      "buildNumber": "4",
+      "buildNumber": "5",
       "entitlements": {
         "com.apple.developer.healthkit": true
       },

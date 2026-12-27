@@ -52,7 +52,7 @@ class HealthRationaleActivity:Activity(){
     val pad=(24*resources.displayMetrics.density).toInt()
     setContentView(TextView(this).apply {
       setPadding(pad,pad,pad,pad);textSize=18f
-      text="GymFlow workout exports\n\nWhen you select a finished workout, GymFlow can add its title and start and end times to Health Connect. Connected fitness apps can access this record with the permissions you give them. GymFlow requests write access only. You can revoke access or remove an exported session in Health Connect settings."
+      text="Forge workout exports\n\nWhen you select a finished workout, Forge can add its title and start and end times to Health Connect. Connected fitness apps can access this record with the permissions you give them. Forge requests write access only. You can revoke access or remove an exported session in Health Connect settings."
     })
   }
 }

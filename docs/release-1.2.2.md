@@ -1,0 +1,1 @@
+GYMFLOW 3D is now Forge. Install this update over your existing app to keep your workouts and settings. The new name appears on the home screen, in the app, on the workout widget and in new reminders.

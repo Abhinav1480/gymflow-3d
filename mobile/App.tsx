@@ -434,10 +434,7 @@ function Root() {
                         flexShrink: 1,
                       }}
                     >
-                      <Image
-                        source={require('./assets/monochrome.png')}
-                        style={{ width: 31, height: 31, tintColor: c.signal }}
-                      />
+                      <Feather name="zap" size={23} color={c.signal} />
                       <Text
                         style={{
                           fontSize: 18,
@@ -447,7 +444,7 @@ function Root() {
                           color: c.ink,
                         }}
                       >
-                        GYMFLOW <Text style={{ color: c.signal, fontSize: 13 }}>3D</Text>
+                        FORGE
                       </Text>
                     </Target>
                     <View style={{ flexDirection: 'row', gap: 8 }}>

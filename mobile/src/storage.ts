@@ -56,7 +56,7 @@ async function open() {
   const cipher = await db.getFirstAsync('PRAGMA cipher_version;');
   if (!cipher)
     throw new Error(
-      'Install a native GYMFLOW build with encrypted storage enabled.',
+      'Install a native Forge build with encrypted storage enabled.',
     );
   await db.execAsync(
     'PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS journals(owner TEXT PRIMARY KEY, content TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 0, dirty INTEGER NOT NULL DEFAULT 1); CREATE TABLE IF NOT EXISTS auth(key TEXT PRIMARY KEY,value TEXT NOT NULL);',

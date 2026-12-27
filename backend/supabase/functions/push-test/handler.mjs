@@ -20,7 +20,7 @@ export async function handlePush(request, env, fetcher=fetch) {
     const delivery=await fetcher('https://exp.host/--/api/v2/push/send',{
       method:'POST',headers:{'Content-Type':'application/json',...(env.EXPO_ACCESS_TOKEN?{Authorization:'Bearer '+env.EXPO_ACCESS_TOKEN}:{})},
       signal:AbortSignal.timeout(10000),
-      body:JSON.stringify({to:token,title:'GYMFLOW 3D',body:'Your test notification is ready.',channelId:'gymflow-reminders',ttl:90}),
+      body:JSON.stringify({to:token,title:'Forge',body:'Your test notification is ready.',channelId:'gymflow-reminders',ttl:90}),
     });
     if(!delivery.ok)return response(502,{error:'The notification provider is unavailable.'});
     const {data}=await delivery.json();

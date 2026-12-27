@@ -436,7 +436,7 @@ export function StepsScreen() {
                     ? 'No motion data received. Try again or enter a count below.'
                     : 'The step sensor did not start. Try the motion estimate below.'
                   : motion
-                    ? 'Keep GYMFLOW open and the screen on. Walk three steady steps to begin.'
+                    ? 'Keep Forge open and the screen on. Walk three steady steps to begin.'
                     : status === 'waiting'
                       ? 'Walk with your phone. Android may send the first reading after several steps.'
                       : 'Uses the Android step sensor. Counts can arrive in batches. Background coverage varies by phone.'}

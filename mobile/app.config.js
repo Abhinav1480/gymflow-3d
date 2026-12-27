@@ -28,7 +28,7 @@ module.exports = ({ config }) => {
     ...config,
     ...(development
       ? {
-          name: 'GYMFLOW Dev',
+          name: 'Forge Dev',
           scheme: 'gymflow-dev',
           android: { ...config.android, package: 'app.gymflow.training.dev' },
           ios: { ...config.ios, bundleIdentifier: 'app.gymflow.training.dev' },
