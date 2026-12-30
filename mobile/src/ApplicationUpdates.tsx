@@ -54,6 +54,10 @@ export function ApplicationUpdates({
     typeof settings?.releaseRepo === 'string' ? settings.releaseRepo : '';
   const links = releaseLinks(repo, release);
   const build = Application.nativeBuildVersion;
+  const legacyLauncher =
+    Platform.OS === 'android' &&
+    Application.applicationId === 'app.gymflow.training' &&
+    /^gymflow\b/i.test(Application.applicationName ?? '');
   const nextNative =
     Platform.OS === 'android' &&
     release &&
@@ -276,7 +280,14 @@ export function ApplicationUpdates({
         {!!notice && <Body>{notice}</Body>}
       </Card>
       <Card>
-        <Label>Native release</Label>
+        <Label>{legacyLauncher ? 'Home screen name' : 'Native release'}</Label>
+        {legacyLauncher && (
+          <Body>
+            This Android installation still uses the old launcher name. If you
+            already have Forge.apk, open it in Files and tap Update. Keep the
+            current app installed to preserve your journal.
+          </Body>
+        )}
         <Body>
           {releaseStatus ||
             (links
@@ -306,7 +317,7 @@ export function ApplicationUpdates({
               current app to keep its journal.
             </Body>
             <Button
-              title="Download new APK"
+              title={legacyLauncher ? 'Download Forge for Android' : 'Download new APK'}
               disabled={activeJob}
               onPress={() => void run(downloadNative)}
             />

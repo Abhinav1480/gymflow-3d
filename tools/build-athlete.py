@@ -223,6 +223,11 @@ gltf={'asset':{'version':'2.0','generator':'GYMFLOW Studio / MakeHuman hm08 CC0'
  'materials':[{'name':'Training kit and skin','pbrMetallicRoughness':{'metallicFactor':0,'roughnessFactor':.8}}],
  'buffers':[{'byteLength':len(buf)}],'bufferViews':views,'accessors':accessors,
  'extras':{'muscles':groups,'bindPoints':points.tolist(),'skinComponents':int(components)}}
+from forge_atlas import add_explorer
+add_explorer(gltf,buf)
+from press_grip import add_grip
+add_grip(gltf,accessor)
+gltf['buffers'][0]['byteLength']=len(buf)
 js=json.dumps(gltf,separators=(',',':')).encode();js+=b' '*(-len(js)%4);buf.extend(b'\0'*(-len(buf)%4))
 glb=struct.pack('<4sII',b'glTF',2,28+len(js)+len(buf))+struct.pack('<I4s',len(js),b'JSON')+js+struct.pack('<I4s',len(buf),b'BIN\0')+buf
 (ROOT/'mobile/assets/athlete.glb').write_bytes(glb)

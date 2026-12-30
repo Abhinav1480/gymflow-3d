@@ -19,6 +19,8 @@ export function aliasesFor(e:Exercise){
   return [...new Set([...(alternativeNames[e.id]??[]),...(alternate!==e.name?[alternate]:[])])];
 }
 const regionRules:Record<string,(e:Exercise)=>boolean>={
+ 'Neck':e=>/shrug|prone w raise/i.test(e.name),
+ 'Adductors':e=>/adductor|lateral lunge|sumo/i.test(e.name),
  'Upper chest':e=>e.muscle==='Chest'&&/incline.*press|incline.*fly|low-to-high cable fly|decline push-up/i.test(e.name),
  'Front deltoids':e=>/overhead press|horizontal press/i.test(e.pattern)||/front raise|landmine press|scaption/i.test(e.name),
  'Side deltoids':e=>e.muscle==='Shoulders'&&/press|lateral raise|scaption/i.test(e.name),
@@ -30,7 +32,10 @@ const regionRules:Record<string,(e:Exercise)=>boolean>={
  'Lower back':e=>/hip hinge|trunk stability/i.test(e.pattern)||/back extension|deadlift/i.test(e.name),
 };
 export function matchesMuscle(e:Exercise,muscle:string){
-  if(muscle==='Back')return e.muscle==='Upper back'||e.muscle==='Lower back';
+  if(muscle==='Abs')muscle='Abdominals';
+ if(muscle==='Lats')muscle='Latissimus dorsi';
+ if(muscle==='Traps')muscle='Trapezius';
+ if(muscle==='Back')return e.muscle==='Upper back'||e.muscle==='Lower back';
   return e.muscle===muscle||e.secondary.includes(muscle)||Boolean(regionRules[muscle]?.(e));
 }
 export const detailedRegions=Object.keys(regionRules);

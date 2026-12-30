@@ -1,4 +1,4 @@
-import { useViewport, useReducedMotion, Target, dark, IconKey, Action } from './design';
+import { useViewport, useReducedMotion, Target, dark } from './design';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
 import * as Haptics from 'expo-haptics';
@@ -14,7 +14,7 @@ import {
   View,
 } from 'react-native';
 import { WebView, WebViewMessageEvent } from 'react-native-webview';
-import { pickableRegions, regionFamilies } from './trainer/regions';
+import { explorerNames, pickableRegions, regionFamilies } from './trainer/regions';
 import { matchesMuscle } from './catalogDetails';
 import { exercises } from './exerciseCatalog';
 import { routines, trainerId } from './trainer/routines';
@@ -29,6 +29,12 @@ type Props = {
   onMuscleSelect?: (muscle: string) => void;
 };
 const functions: Record<string, string> = {
+  Shoulders: 'Lift and rotate the upper arm.',
+  Traps: 'Move and stabilize the shoulder blades.',
+  Lats: 'Pull the upper arm down and back.',
+  Abs: 'Brace the trunk and flex the spine.',
+  Neck: 'These upper-trap movements involve the base of the neck. Keep your head neutral.',
+  Adductors: 'Draw the legs inward and steady the hips.',
   Chest: 'Brings your arms across your chest.',
   'Upper chest': 'Helps raise the arm and press forward.',
   'Front deltoids': 'Lift your arms forward.',
@@ -48,7 +54,7 @@ const functions: Record<string, string> = {
   Hamstrings: 'Bend the knee and help extend the hip.',
   Calves: 'Raise the heel and assist push-off.',
 };
-const muscles: readonly string[] = pickableRegions;
+
 const catalogById = new Map(exercises.map((e) => [e.id, e]));
 function regionsFor(id: string, family: string) {
   const options = regionFamilies[family] ?? [family],
@@ -94,7 +100,7 @@ function TrainerPanel({ exercise, compact = false, explorer = false, onMuscleSel
   const tr = useTranslate();
   const { height: screenHeight, width: screenWidth, fontScale } = useViewport();
   const landscape = screenWidth > screenHeight && screenWidth >= 540;
-  const narrow = screenWidth / fontScale < 375;
+
   const reduced = useReducedMotion();
   const scrubWidth = useRef(1);
   const [query, setQuery] = useState(''),
@@ -103,6 +109,7 @@ function TrainerPanel({ exercise, compact = false, explorer = false, onMuscleSel
   const locale = useLocale();
   const [chosen, setChosen] = useState(exercise ? trainerId(exercise) : 'squat');
   const [body, setBody] = useState(explorer && !exercise);
+  const muscles: readonly string[] = body ? explorerNames : pickableRegions;
   const [fullscreen, setFullscreen] = useState(false);
   const [library, setLibrary] = useState(false);
   const matches = useMemo(
@@ -161,7 +168,8 @@ function TrainerPanel({ exercise, compact = false, explorer = false, onMuscleSel
   );
   const source = useMemo(
     () => ({
-      html:
+      html: body ? (require('./trainer/explorer') as typeof import('./trainer/explorer')).explorerPage(config,
+        Object.fromEntries(['Front','Side','Back','Muscle explorer','Explore exercises',...muscles].map(m=>[m,tr(m)]))) :
         '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/><style>*{margin:0}html,body,canvas{width:100%;height:100%;overflow:hidden;background:#030405}canvas{display:block;touch-action:none}</style></head><body><canvas aria-label="Articulated 3D human"></canvas><script>try{const cfg=' +
         JSON.stringify(config) +
         ';' +
@@ -169,7 +177,7 @@ function TrainerPanel({ exercise, compact = false, explorer = false, onMuscleSel
         controls +
         '}catch(e){window.ReactNativeWebView.postMessage(JSON.stringify({type:"error",value:"3D rendering is unavailable on this device."}))}</script></body></html>',
     }),
-    [],
+    [body, locale],
   );
   const command = (key: string, value: unknown = null) =>
     web.current?.injectJavaScript(
@@ -192,16 +200,17 @@ function TrainerPanel({ exercise, compact = false, explorer = false, onMuscleSel
     setPlaying(false);
     command('seek', value);
   };
-  const selectMuscle = (name: string) => {
+  const selectMuscle = (name: string, fromTap = false) => {
     setGear('');
     indexTo(false);
     showSheet(!body);
-    view('');
+    if (!body) view('');
     void Haptics.selectionAsync().catch(() => {});
     setMuscle(name);
     setOverlay(true);
-    command('select', name);
-    command('focus', name);
+    if (!fromTap) command('select', name);
+    if (!body) command('focus', name);
+    else if (!fromTap) camera(['Triceps','Hamstrings','Traps','Lats','Lower back','Calves','Glutes'].includes(name)?'rear':'front');
   };
   const receive = (e: WebViewMessageEvent) => {
     let m: { type: string; value: unknown };
@@ -210,12 +219,19 @@ function TrainerPanel({ exercise, compact = false, explorer = false, onMuscleSel
     } catch {
       return;
     }
+    if (m.type === 'expand') setFullscreen(!fullscreen);
+    if (m.type === 'index') indexTo(true);
+    if (m.type === 'exercises' && body && muscles.includes(String(m.value))) {
+      setMuscle(String(m.value));
+      showSheet(true);
+    }
+    if (m.type === 'angle') view(String(m.value));
     if (m.type === 'phase' && typeof m.value === 'number') {
       cursor.current = m.value;
       setPhase(m.value);
     }
     if (m.type === 'playing') setPlaying(Boolean(m.value));
-    if (m.type === 'muscle' && muscles.includes(String(m.value))) selectMuscle(String(m.value));
+    if (m.type === 'muscle' && muscles.includes(String(m.value))) selectMuscle(String(m.value),true);
     if (m.type === 'error') setError(String(m.value));
     if (m.type === 'ready') {
       setPending(false);
@@ -225,16 +241,17 @@ function TrainerPanel({ exercise, compact = false, explorer = false, onMuscleSel
       command('seek', cursor.current);
       command('speed', speed);
       command('loop', loop);
+      if (muscle) command('select', muscle);
       command('overlay', overlay);
-      if (muscle && overlay) command('select', muscle);
-      if (body && angle === '') command('focus', muscle);
-      else if (body && angle !== 'front') command('camera', angle);
+      if (body) command('full',fullscreen);
+      if (body && angle && angle !== 'front') command('camera', angle);
       command('play', playing);
     }
   };
   const change = (id: string, map: boolean) => {
     view('front');
     setChosen(id);
+    if(map!==body)setPending(true);
     setBody(map);
     setPlaying(!map);
     setOverlay(true);
@@ -278,7 +295,7 @@ function TrainerPanel({ exercise, compact = false, explorer = false, onMuscleSel
         </View>
       ) : (
         <WebView
-          key={rev}
+          key={String(body)+rev}
           ref={web}
           source={source}
           style={{ backgroundColor: '#06070b', flex: 1 }}
@@ -342,8 +359,12 @@ function TrainerPanel({ exercise, compact = false, explorer = false, onMuscleSel
                 contentContainerStyle={{ padding: 22, gap: 10 }}
               >
                 <Text style={s.title}>Muscle index</Text>
+                <Button text="Reset camera" onPress={() => {camera('reset');indexTo(false)}} />
+                <Button text={overlay ? 'Hide highlights' : 'Show highlights'} onPress={()=>{
+                  command('overlay',!overlay);setOverlay(!overlay);indexTo(false);
+                }} />
                 {muscles.map((m) => (
-                  <Button key={m} text={m} onPress={() => selectMuscle(m)} />
+                  <Button key={m} text={m} active={m===muscle} onPress={() => selectMuscle(m)} />
                 ))}
               </ScrollView>
             </View>
@@ -415,158 +436,12 @@ function TrainerPanel({ exercise, compact = false, explorer = false, onMuscleSel
       </Modal>
     </>
   );
-  const atlas = (full: boolean) => {
-    const tools = (
-      <View
-        style={{
-          gap: 8,
-          paddingHorizontal: 10,
-          paddingBottom: 8,
-          width: '100%',
-          maxWidth: 680,
-          alignSelf: 'center',
-        }}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          {['front', 'side', 'rear'].map((key, i) => (
-            <Target
-              key={key}
-              accessibilityState={{ selected: key === angle }}
-              onPress={() => camera(key)}
-              style={{
-                flex: 1,
-                minHeight: 46,
-                paddingVertical: 4,
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 3,
-                borderRadius: 14,
-                backgroundColor: key === angle ? dark.tinted : 'transparent',
-              }}
-            >
-              <Feather
-                name={i === 0 ? 'user' : i === 1 ? 'rotate-cw' : 'rotate-ccw'}
-                size={16}
-                color={key === angle ? theme.lime : theme.muted}
-              />
-              <Text
-                style={{
-                  color: key === angle ? theme.lime : theme.text,
-                  fontSize: 12,
-                  fontWeight: '700',
-                }}
-              >
-                {tr(['Front', 'Side', 'Back'][i])}
-              </Text>
-            </Target>
-          ))}
-          <IconKey
-            c={dark}
-            name={overlay ? 'eye' : 'eye-off'}
-            label="Toggle anatomy"
-            selected={overlay}
-            onPress={() => {
-              if (!overlay && muscle) command('select', muscle);
-              command('overlay', !overlay);
-              setOverlay(!overlay);
-            }}
-          />
-        </View>
-        <View
-          style={{
-            padding: 10,
-            flexDirection: landscape ? 'column' : 'row',
-            alignItems: landscape ? 'stretch' : 'center',
-            gap: 8,
-            borderRadius: 20,
-            backgroundColor: dark.surface,
-            borderWidth: 1,
-            borderColor: dark.line,
-          }}
-        >
-          <Target
-            style={{
-              flex: landscape ? undefined : 1,
-              minHeight: 44,
-              justifyContent: 'center',
-              gap: 3,
-            }}
-            onPress={() => indexTo(true)}
-          >
-            <Text style={{ color: theme.text, fontSize: 16, fontWeight: '700' }}>
-              {tr(muscle)} ⌄
-            </Text>
-            {(!narrow || landscape) && (
-              <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 16 }}>
-                {functions[muscle]}
-              </Text>
-            )}
-          </Target>
-          <Action
-            c={dark}
-            compact
-            primary
-            title={narrow ? 'Exercises' : 'Explore exercises'}
-            icon="arrow-up-right"
-            onPress={() => showSheet(true)}
-          />
-        </View>
-      </View>
-    );
-    return (
-      <View style={{ flex: 1, backgroundColor: '#06070b' }}>
-        <View
-          style={{
-            flexDirection: 'row',
-            paddingHorizontal: 10,
-            alignItems: 'center',
-            gap: 6,
-            minHeight: 48,
-          }}
-        >
-          <IconKey c={dark} label="Muscle index" name="layers" onPress={() => indexTo(true)} />
-          <Text
-            accessibilityRole="header"
-            style={{
-              flex: 1,
-              color: theme.text,
-              fontSize: narrow ? 16 : 20,
-              fontWeight: '700',
-              letterSpacing: -0.5,
-            }}
-          >
-            {tr('Muscle explorer')}
-          </Text>
-          <IconKey
-            c={dark}
-            label="Reset camera"
-            name="rotate-ccw"
-            onPress={() => camera('reset')}
-          />
-          <IconKey
-            c={dark}
-            label={full ? 'Exit fullscreen' : 'Fullscreen'}
-            name={full ? 'minimize' : 'maximize'}
-            onPress={() => setFullscreen(!full)}
-          />
-        </View>
-        <View style={{ flex: 1, flexDirection: landscape ? 'row' : 'column' }}>
-          {viewer(full)}
-          {landscape ? (
-            <ScrollView
-              style={{ maxWidth: Math.min(330, screenWidth * 0.4) }}
-              contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
-            >
-              {tools}
-            </ScrollView>
-          ) : (
-            tools
-          )}
-        </View>
-        {sheets}
-      </View>
-    );
-  };
+  const atlas = (full: boolean) => (
+    <View style={{ flex: 1, backgroundColor: '#0b0d12' }}>
+      {viewer(full)}
+      {sheets}
+    </View>
+  );
   const panel = (full: boolean) => (
     <View
       style={[

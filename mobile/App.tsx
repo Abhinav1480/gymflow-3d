@@ -409,7 +409,7 @@ function Root() {
               />
             ) : (
               <>
-                {!compact && (
+                {!compact && (screen !== 'explore' || !!demo) && (
                   <View
                     style={{
                       width: '100%',

@@ -100,5 +100,5 @@ const args=['--headless','--disable-background-networking','--no-first-run','--u
 const result=spawnSync(browser,args,{encoding:'utf8',timeout:440000,maxBuffer:12000000});
 const mark=result.stdout?.match(/<html[^>]*>/)?.[0];
 assert.match(mark||String(result.error||result.stderr),new RegExp('data-test-result="passed '+(clips.length+1)+' stages"'));
-console.log('Passed '+clips.length+' demonstrations and the muscle map at five phases, 25-joint GPU skinning, 18 pick regions, fingers, outsole contact and camera/playback controls.');
+console.log('Passed '+clips.length+' demonstrations and the muscle map at five phases, 25-joint GPU skinning, 20 pick regions, fingers, outsole contact and camera/playback controls.');
 if(process.env.TRAINER_SCREENSHOT){args.splice(-2,2,'--screenshot='+process.env.TRAINER_SCREENSHOT,'--virtual-time-budget=320',pathToFileURL(html).href+'#capture');spawnSync(browser,args,{timeout:440000});}

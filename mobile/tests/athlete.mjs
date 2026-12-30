@@ -8,6 +8,26 @@ const jsonLength=glb.readUInt32LE(12);
 const gltf=JSON.parse(glb.toString('utf8',20,20+jsonLength));
 const binary=glb.subarray(28+jsonLength);
 const primitive=gltf.meshes[0].primitives[0];
+test('press grip contacts the shaft around its circumference and stays inside the collars',()=>{
+  const {mesh,radius,handle}=gltf.extras.pressGrip;
+  const prim=gltf.meshes[mesh].primitives[0];
+  const points=Array.from({length:gltf.accessors[prim.attributes.POSITION].count},(_,i)=>{
+    const [x,y,z]=sample(prim.attributes.POSITION,i);
+    assert(Math.abs(x)<.062,'fist reaches a weight collar');
+    return [y-handle[1],z-handle[2]];
+  });
+  const contacts=new Set();
+  for(let i=0;i<gltf.accessors[prim.indices].count;i+=3){
+    const tri=[0,1,2].map(k=>points[sample(prim.indices,i+k)[0]]);
+    const y=tri[0][0]+tri[1][0]+tri[2][0],z=tri[0][1]+tri[1][1]+tri[2][1];
+    // A separating tangent plane proves clearance across the entire face.
+    for(const [u,v] of tri){
+      assert((u*y+v*z)/Math.hypot(y,z)>=radius-1e-7,'finger intersects handle');
+      if(Math.hypot(u,v)-radius<.00012)contacts.add((u<0?2:0)+(v<0?1:0));
+    }
+  }
+  assert.equal(contacts.size,4,'incomplete wrap');
+});
 function sample(index,vertex){
   const accessor=gltf.accessors[index],view=gltf.bufferViews[accessor.bufferView];
   const size={SCALAR:1,VEC3:3,VEC4:4,MAT4:16}[accessor.type];

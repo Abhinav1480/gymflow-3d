@@ -37,8 +37,20 @@ const indices=new Uint16Array(indexBytes.buffer,indexBytes.byteOffset,indexBytes
 const athleteIndices=gpuBuffer(gl.ELEMENT_ARRAY_BUFFER,indices);
 const rg=athlete.accessors[primitive.attributes._MUSCLE],muscleBytes=bytesFor(rg);
 const groupStride=athlete.bufferViews[rg.bufferView].byteStride||1;
+// The explorer scene has shared vertex storage and consecutive index ranges.
+// Batch the visible surface and use the named ranges for the offscreen ID pass.
+// The relief shader refines hits at fibre boundaries inside each triangle.
+const atlasRanges=athlete.scenes[1].nodes.flatMap(nodeIndex=>{
+ const m=athlete.meshes[athlete.nodes[nodeIndex].mesh];
+ if(!m)return [];
+ const region=explorerGroups[m.extras.group]?.[0];
+ return m.primitives.map(p=>{
+  const a=athlete.accessors[p.indices];
+  return [groups.indexOf(region)+1,a.count,a.byteOffset||0];
+ });
+});
 const pickLists=Array.from({length:groups.length+1},()=>[]);
-for(let i=0;i<indices.length;i+=3){
+if(!cfg.explorer)for(let i=0;i<indices.length;i+=3){
  const [a,b,c]=indices.subarray(i,i+3);
  const ga=muscleBytes[a*groupStride],gb=muscleBytes[b*groupStride],gc=muscleBytes[c*groupStride];
  pickLists[gb===gc?gb:ga].push(a,b,c);
@@ -49,10 +61,12 @@ const pickIndices=gpuBuffer(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(pickLists.fl
 const skeletonVertex=[
  'precision highp float;',
  'attribute vec3 P,N; attribute vec4 J,W;',
- 'uniform mat4 bones['+bind.length+'], camera;',
+ 'uniform mat4 bones['+bind.length+'], camera; uniform float inAtlas;',
  'varying highp vec3 normal,world,rest;',
  'void main(){mat4 skin=bones[int(J.x)]*W.x+bones[int(J.y)]*W.y+bones[int(J.z)]*W.z+bones[int(J.w)]*W.w;',
- 'rest=P;world=(skin*vec4(P,1.)).xyz;normal=normalize(mat3(skin)*N);gl_Position=camera*vec4(world,1.);}'
+ 'vec3 point=P;float shoeFit=inAtlas*(1.-smoothstep(-.823,-.769,P.y));',
+ 'point.z*=1.-.157*shoeFit;point.x-=shoeFit*.15*(P.x-sign(P.x)*.116);',
+ 'rest=P;world=(skin*vec4(point,1.)).xyz;normal=normalize(mat3(skin)*N);gl_Position=camera*vec4(world,1.);}'
 ].join('\n');
 const skeletonFragment=(gl.getExtension('OES_standard_derivatives')?'#extension GL_OES_standard_derivatives : enable\n':'')+`+JSON.stringify(relief)+String.raw`;
 function linkSkin(){
@@ -66,7 +80,7 @@ function linkSkin(){
  return program;
 }
 const skinProgram=linkSkin(),skinUniform=name=>gl.getUniformLocation(skinProgram,name);
-const skinU={camera:skinUniform('camera'),bones:skinUniform('bones[0]'),light:skinUniform('light'),eye:skinUniform('eye'),anatomy:skinUniform('anatomical'),tints:skinUniform('tints[0]'),pick:skinUniform('pickId')};
+const skinU={closed:skinUniform('closedPalm'),atlas:skinUniform('inAtlas'),camera:skinUniform('camera'),bones:skinUniform('bones[0]'),light:skinUniform('light'),eye:skinUniform('eye'),anatomy:skinUniform('anatomical'),tints:skinUniform('tints[0]'),pick:skinUniform('pickId')};
 for(const a of attributes)a.location=gl.getAttribLocation(skinProgram,a.name);
 const rotateVector=(m,v)=>[0,1,2].map(i=>m[i]*v[0]+m[4+i]*v[1]+m[8+i]*v[2]);
 function getRotation(m){return axes(m.slice(0,3),m.slice(4,7),m.slice(8,11),[0,0,0])}
@@ -137,12 +151,15 @@ function applyPose(pose){
 let glow=1;function drawSkin(camera,eye,picking,azimuth){
  if(!rigPose)return;
  gl.useProgram(skinProgram);
- gl.uniformMatrix4fv(skinU.camera,false,camera);gl.uniformMatrix4fv(skinU.bones,false,palette);
- gl.uniform3fv(skinU.eye,eye);gl.uniform3fv(skinU.light,unit([.66*sin(azimuth+.72),.72,.66*cos(azimuth+.72)]));gl.uniform1f(skinU.anatomy,anatomy?(exploring?2:1):0);
+ gl.uniform1f(skinU.closed,id==='dumbbell-chest-press'?1:0);gl.uniform1f(skinU.atlas,exploring?1:0);gl.uniformMatrix4fv(skinU.camera,false,camera);gl.uniformMatrix4fv(skinU.bones,false,palette);
+ gl.uniform3fv(skinU.eye,eye);gl.uniform3fv(skinU.light,unit([.76*sin(azimuth-.57),.78,.76*cos(azimuth-.57)]));gl.uniform1f(skinU.anatomy,anatomy?(exploring?2:1):0);
  const main=primaryRegions||regionFamilies[primary]||[primary],helper=secondaryRegions||regionFamilies[secondary]||[secondary];
- gl.uniform1fv(skinU.tints,new Float32Array([0,...groups.map(g=>(g===selected||(selected==='Chest'&&g==='Upper chest'))?2*glow:main.includes(g)?2:helper.includes(g)?1:0)]));
+ gl.uniform1fv(skinU.tints,new Float32Array([0,...groups.map(g=>(g===selected||(exploring&&explorerGroups[selected]?.includes(g))||(!exploring&&selected==='Chest'&&g==='Upper chest'))?2*glow:main.includes(g)?2:helper.includes(g)?1:0)]));
  for(const a of attributes){if(a.location<0)continue;gl.enableVertexAttribArray(a.location);gl.bindBuffer(gl.ARRAY_BUFFER,a.buffer);gl.vertexAttribPointer(a.location,a.size,a.type,a.normalized,a.stride,0)}
- if(picking){gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,pickIndices);
+ if(picking&&cfg.explorer){
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,athleteIndices);
+  for(const [g,count,offset] of atlasRanges){gl.uniform1f(skinU.pick,g);gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,offset)}
+ }else if(picking){gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,pickIndices);
   for(let g=0;g<pickRanges.length;g++){const [count,offset]=pickRanges[g];if(count){gl.uniform1f(skinU.pick,g);gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,offset)}}}
  else{gl.uniform1f(skinU.pick,-1);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,athleteIndices);gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0)}
  for(const a of attributes)if(a.location>=0)gl.disableVertexAttribArray(a.location);
