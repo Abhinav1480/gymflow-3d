@@ -34,7 +34,7 @@ canvas.style.width=width+'px';canvas.style.height=height+'px';quality=1;
 rows.forEach(([key,t,angle,label],i)=>{
   id=key;const record=catalog.find(r=>r[0]===key);
   primary=record?.[2]||'';secondary=record?.[3]||'';selected=key==='map'?'Upper back':'';
-  anatomy=['dumbbell-curl','map','dumbbell-chest-press'].includes(key);
+  anatomy=true;exploring=key==='map';
   reset();yaw=angle;pitch=key.includes('press')||key==='glute-bridge'?.28:.10;
   if(key==='glute-bridge')target[1]=.26;
   if(key==='barbell-bench-press'||key==='dumbbell-chest-press')target[1]=.52;

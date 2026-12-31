@@ -1,6 +1,6 @@
 # Offline trainer and muscle atlas
 
-GYMFLOW ships an original [glTF 2.0 binary model](../mobile/assets/athlete.glb). Its 18,022 vertices form one connected surface of 36,040 triangles. Each vertex blends up to four influences from a 25-joint skeleton. The spine, clavicles, head, arms, hands, thighs, shins and feet move together. Finger spread and curl use two finger-pair bones and a thumb bone per hand. The rig supports regional motion cues and equipment placement for the exercise catalog. The hand rig couples neighboring fingers.
+GYMFLOW ships an original [glTF 2.0 binary model](../mobile/assets/athlete.glb). Its 16,998 vertices form one connected surface of 33,992 triangles. Each vertex blends up to four influences from a 25-joint skeleton. The spine, clavicles, head, arms, hands, thighs, shins and feet move together. Finger spread and curl use two finger-pair bones and a thumb bone per hand. The rig supports regional motion cues and equipment placement for the exercise catalog. The hand rig couples neighboring fingers.
 
 ## Visual review
 
