@@ -66,6 +66,12 @@ const skeletonVertex=[
  'void main(){mat4 skin=bones[int(J.x)]*W.x+bones[int(J.y)]*W.y+bones[int(J.z)]*W.z+bones[int(J.w)]*W.w;',
  'vec3 point=P;float shoeFit=inAtlas*(1.-smoothstep(-.823,-.769,P.y));',
  'point.z*=1.-.157*shoeFit;point.x-=shoeFit*.15*(P.x-sign(P.x)*.116);',
+ // Give the fitted shorts a little thickness before skinning. Leave the arms clear.
+ 'if(abs(P.x)<.21 && P.y>-.2 && P.y<.1){',
+ 'float hem=P.y+.175-.028*smoothstep(.09,.19,abs(P.x));',
+ 'float waist=.064+.014*smoothstep(.02,.16,abs(P.x))-P.y;',
+ 'float cloth=smoothstep(-.012,.012,min(hem,waist));',
+ 'point+=N*cloth*(.005+.005*smoothstep(.015,.14,waist));}',
  'rest=P;world=(skin*vec4(point,1.)).xyz;normal=normalize(mat3(skin)*N);gl_Position=camera*vec4(world,1.);}'
 ].join('\n');
 const skeletonFragment=(gl.getExtension('OES_standard_derivatives')?'#extension GL_OES_standard_derivatives : enable\n':'')+`+JSON.stringify(relief)+String.raw`;

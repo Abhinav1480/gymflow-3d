@@ -141,7 +141,7 @@ void main(){
    layer(panel(u+99.+.05*h,h-10.,27.,110.),18.,tints[18],u-.045*h);
   }
  }else{knit=.38;}
- // Continuous opaque graphite suit. The hip panel has no waistband or hem.
+ // Keep underlying hip regions selectable through the garment.
  if(x<211.&&y<72.&&y> -139.){
    float arc=12.+.0046*x*x;
    if(z>=-25.){
@@ -170,7 +170,23 @@ void main(){
  float compartment=smoothstep(-2.,2.,ridge)*definition;
  float depth=max(ridge,0.);
  float seam=exp(-abs(ridge)*.56)*definition;
- float bump=(1.-exp(-depth*.06))*5.5*definition-.61*seam;
+ float bump=(1.-exp(-depth*.061))*6.1*definition-.72*seam;
+ // In bind space the fabric, hems and side inserts follow the same bones
+ // as the athlete, including through deep hip flexion.
+ float waist=64.+14.*smoothstep(20.,160.,x)-y;
+ float hem=y+175.-28.*smoothstep(90.,190.,x);
+ float clothEdge=min(waist,hem);
+ float aa=2.;
+#ifdef GL_OES_standard_derivatives
+ aa=clamp(.65*fwidth(clothEdge),.8,5.);
+#endif
+ float shorts=(1.-step(210.,x))*smoothstep(-aa,aa,clothEdge);
+ float band=1.-smoothstep(24.-aa,24.+aa,waist);
+ float trim=abs(z-14.+.15*y)-20.+.065*y;
+ float side=smoothstep(129.,155.,x)*(1.-band);
+ float fold=sin(.108*y+.054*x+.00045*x*x+.025*z)*smoothstep(72.,155.,waist)*.55;
+ float stitch=exp(-abs(hem-9.)*.4)+exp(-abs(waist-24.)*.43);
+ bump=mix(bump,1.35*fold+.9*stitch+.8*band,shorts);
  float grain=strand*1.78+.8*sin(.093*strand+.036*y)+.69*sin(.41*strand+.025*z);
  float visibility=1.;
 #ifdef GL_OES_standard_derivatives
@@ -186,7 +202,8 @@ void main(){
  slope*=1.-smoothstep(1.6,3.6,fwidth(bump));
  n=normalize(n-clamp(slope,vec3(-.36),vec3(.36))*(1.-knit));
 #endif
- float ao=(1.-.37*seam-.08*exp(-depth*.09)*compartment)*occlusion;
+ float ao=(1.-(.41*seam+.095*exp(-depth*.09)*compartment)*(1.-shorts))*occlusion;
+ if(x<210.)ao*=1.-.25*exp(-abs(clothEdge+2.)*.21);
  float facing=clamp(dot(n,v),.0,1.);
  float tone=.47+.54*max(dot(n,light),0.)+.122*facing+.082*n.y;
  tone+=.115*max(dot(n,normalize(vec3(.71,.3,.62))),.0);
@@ -199,7 +216,15 @@ void main(){
    if(paint>1.5||anatomical>1.5) dye=mix(dye,vec3(.65882,.86275,.27059),mask*min(1.,paint));
    else if(paint>.5)dye=mix(dye,vec3(.33,.74,.91),mask);
  }
- vec3 lit=dye*(tone*textureFactor)+vec3(.027*spec)+vec3(.96,.98,1.)*rim;
+ vec3 fabric=vec3(.119,.132,.16)*(.98-.33*band+.09*fold+.28*stitch);
+ fabric+=vec3(.052)*side*(1.-smoothstep(-aa,aa,trim));
+ float piping=side*(1.-smoothstep(1.,2.+aa,abs(trim)))*smoothstep(1.,10.,hem);
+ fabric=mix(fabric,vec3(.70,.91,.32),.87*piping);
+ // Preserve the exercise overlay for covered muscle groups.
+ if(anatomical>.5)fabric=mix(fabric,dye,.85*smoothstep(.5,1.,paint)*smoothstep(-1.,3.,ridge)*definition);
+ dye=mix(dye,fabric,shorts);
+ textureFactor=mix(textureFactor,1.,shorts);
+ vec3 lit=dye*(tone*textureFactor)+vec3(.019*spec)+vec3(.96,.98,1.)*rim*(1.-.58*shorts);
  gl_FragColor=vec4(lit*ao,1.);
 }
 `;
