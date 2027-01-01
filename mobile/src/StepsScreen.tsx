@@ -1,3 +1,5 @@
+import {Dial} from './Dial';
+import {typography,motion} from './theme';
 import {ink} from './theme';
 import { Target, useReducedMotion, useLayout, useViewport } from './design';
 import React, { useEffect, useRef, useState } from 'react';
@@ -21,193 +23,6 @@ import { useSteps } from './StepCounter';
 import { total, week } from './stepModel';
 import { useLocale } from './language';
 
-function Dial({
-  fraction,
-  size,
-  value,
-  running,
-  reduced,
-  caption,
-}: {
-  fraction: number;
-  size: number;
-  value: number;
-  running: boolean;
-  reduced: boolean;
-  caption: string;
-}) {
-  const pulse = useRef(new Animated.Value(0)).current;
-  const beat = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
-    if (reduced || !running) {
-      beat.setValue(1);
-      pulse.setValue(0);
-      return;
-    }
-    const glow = Animated.loop(
-      Animated.sequence(
-        [1, 0].map((toValue) =>
-          Animated.timing(pulse, {
-            toValue,
-            duration: 1150,
-            useNativeDriver: true,
-            easing: Easing.inOut(Easing.sin),
-            isInteraction: false,
-          }),
-        ),
-      ),
-    );
-
-    glow.start();
-    return () => {
-      glow.stop();
-    };
-  }, [running, reduced]);
-  useEffect(() => {
-    if (reduced) {
-      beat.setValue(1);
-      return;
-    }
-    beat.setValue(0.92);
-    const bounce = Animated.spring(beat, {
-      toValue: 1,
-      useNativeDriver: true,
-      friction: 6,
-      tension: 130,
-      isInteraction: false,
-    });
-    bounce.start();
-    return () => bounce.stop();
-  }, [value, reduced]);
-  const lime = ink.signal;
-  return (
-    <View
-      accessible
-      accessibilityRole="progressbar"
-      accessibilityLabel={caption + ', ' + value + ' steps'}
-      accessibilityValue={{
-        min: 0,
-        max: 100,
-        now: Math.round(100 * fraction),
-        text: Math.round(100 * fraction) + '% of 7-day high',
-      }}
-      style={{
-        width: size,
-        height: size,
-        alignSelf: 'center',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      <Animated.View
-        style={{
-          position: 'absolute',
-          width: size * 0.87,
-          height: size * 0.87,
-          borderRadius: size,
-          backgroundColor: ink.signal,
-          opacity: pulse.interpolate({
-            inputRange: [0, 1],
-            outputRange: [0.06, 0.2],
-          }),
-          transform: [
-            {
-              scale: pulse.interpolate({
-                inputRange: [0, 1],
-                outputRange: [1, 1.11],
-              }),
-            },
-          ],
-        }}
-      />
-      <LinearGradient
-        colors={[ink.silhouette, ink.bg, ink.bg]}
-        style={{
-          width: size * 0.8,
-          height: size * 0.8,
-          borderRadius: size,
-          borderColor: ink.line,
-          borderWidth: 1,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <Animated.View
-          style={{
-            transform: [
-              {
-                translateY: pulse.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [0, -4],
-                }),
-              },
-            ],
-          }}
-        >
-          <Ionicons name="footsteps" size={size * 0.115} color={lime} />
-        </Animated.View>
-        <Animated.Text
-          adjustsFontSizeToFit
-          numberOfLines={1}
-          style={{
-            maxWidth: '90%',
-            fontSize: size * 0.205,
-            color: ink.ink,
-            fontWeight: '900',
-            letterSpacing: -1.8,
-            fontVariant: ['tabular-nums'],
-            transform: [{ scale: beat }],
-          }}
-        >
-          {value.toLocaleString()}
-        </Animated.Text>
-        <Text
-          style={{
-            color: ink.muted,
-            fontWeight: '700',
-            fontSize: 11,
-            letterSpacing: 1.1,
-            textAlign: 'center',
-            maxWidth: '85%',
-          }}
-        >
-          {caption}
-        </Text>
-      </LinearGradient>
-      <Animated.View
-        pointerEvents="none"
-        style={{
-          position: 'absolute',
-          width: size,
-          height: size,
-        }}
-      >
-        {Array.from({ length: 60 }, (_, i) => (
-          <View
-            key={i}
-            style={{
-              position: 'absolute',
-              height: size,
-              left: size / 2 - 1,
-              transform: [{ rotate: (i * 6 + 'deg') as `${number}deg` }],
-            }}
-          >
-            <View
-              style={{
-                width: i % 5 ? 2 : 3,
-                height: i % 5 ? 10 : 14,
-                borderRadius: 2,
-                backgroundColor:
-                  i < Math.round(fraction * 60) ? lime : i % 5 ? ink.line : ink.ghost,
-              }}
-            />
-          </View>
-        ))}
-      </Animated.View>
-    </View>
-  );
-}
-
 function Bar({
   fraction,
   reduced,
@@ -222,7 +37,7 @@ function Bar({
   useEffect(() => {
     const animation = Animated.timing(rise, {
       toValue: fraction,
-      duration: reduced ? 0 : 400,
+      duration: reduced ? 0 : motion.draw,
       useNativeDriver: true,
       easing: Easing.out(Easing.cubic),
       isInteraction: false,
@@ -260,7 +75,8 @@ function Bar({
 }
 
 export function StepsScreen() {
-  const { log, status, busy, resumeMode, hardware, select, warning, setManual, reload } =
+  const [draft,editGoal]=useState<string|null>(null),[problem,fail]=useState(false);
+  const { goal,saveGoal,log, status, busy, resumeMode, hardware, select, warning, setManual, reload } =
     useSteps();
   const c = usePalette(),
     reduced = useReducedMotion(),
@@ -349,9 +165,8 @@ export function StepsScreen() {
       >
         <Text
           style={{
-            fontSize: 30,
+            ...typography.title,
             flexShrink: 1,
-            fontWeight: '900',
             letterSpacing: -1,
             color: c.ink,
           }}
@@ -385,18 +200,22 @@ export function StepsScreen() {
         style={{ borderRadius: 24, padding: 16, gap: 12, borderWidth: 1, borderColor: c.line }}
       >
         <Dial
-          fraction={total(row) / peak}
+          key={key} goal={goal} today={today}
           size={Math.min(wide ? 280 : 242, width - 76, Math.max(190, height * 0.275))}
           value={total(row)}
           caption={today ? 'STEPS TODAY' : date.toUpperCase()}
-          running={today && running}
-          reduced={reduced}
+
         />
         <Text style={{ textAlign: 'center', fontSize: 13, color: ink.ink, fontWeight: '600' }}>
-          {sums.some(Boolean)
-            ? '7-day high  ·  ' + peak.toLocaleString() + ' steps'
-            : 'No steps recorded in the last 7 days'}
+          {total(row)===0?'Start tracking or add steps below':Math.max(0, goal-total(row)).toLocaleString()+' steps left'}
         </Text>
+        {draft===null?<Target accessibilityLabel="Edit daily step goal" onPress={()=>{editGoal(String(goal));fail(false)}} style={{minHeight:48,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:10}}><Text style={{color:ink.ink,fontWeight:'700'}}>Daily goal · {goal.toLocaleString()}</Text><Feather name="edit-2" color={ink.signal} size={15}/></Target>:
+        <View style={{backgroundColor:c.surface,padding:12,gap:8,borderRadius:16}}>
+         <Field value={draft} onChangeText={editGoal} placeholder="Daily step goal" autoFocus selectTextOnFocus keyboardType="number-pad" maxLength={6}/>
+         <Button title="Save goal" disabled={!/^[1-9]\d{0,5}$/.test(draft)} onPress={()=>void saveGoal(+draft).then(()=>editGoal(null)).catch(()=>fail(true))}/>
+         {problem&&<Body>Could not save. Try again.</Body>}
+         <Button title="Cancel" secondary onPress={()=>editGoal(null)}/>
+        </View>}
         {!today ? (
           <Button
             title="Back to today"

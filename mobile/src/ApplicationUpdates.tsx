@@ -217,7 +217,7 @@ export function ApplicationUpdates({
       : undefined;
   return (
     <Page>
-      <Button secondary title="Back to profile" onPress={back} />
+
       <Title>Application updates</Title>
       <Body>
         Forge {Application.nativeApplicationVersion ?? 'Unknown version'} ·

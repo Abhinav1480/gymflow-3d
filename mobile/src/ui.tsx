@@ -1,3 +1,5 @@
+import Animated from 'react-native-reanimated';
+import {useTrackingScroll} from './Scroll';
 import React, { createContext, useContext } from 'react';
 import { View, Text, ScrollView, type TextInputProps } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
@@ -60,8 +62,9 @@ export function Card({ children }: { children: React.ReactNode }) {
 }
 export function Page({ children }: { children: React.ReactNode }) {
   const { page } = useLayout();
+  const onScroll=useTrackingScroll();
   return (
-    <ScrollView
+    <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16}
       style={{ flex: 1 }}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
@@ -69,7 +72,7 @@ export function Page({ children }: { children: React.ReactNode }) {
       contentContainerStyle={page}
     >
       {children}
-    </ScrollView>
+    </Animated.ScrollView>
   );
 }
 export function Field(props: TextInputProps) {

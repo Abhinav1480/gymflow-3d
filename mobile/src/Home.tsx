@@ -6,7 +6,13 @@ import { ImageBackground, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { LinearGradient } from 'expo-linear-gradient';
 import Coach from './Coach';
-import StepCounter from './StepCounter';
+import {useSteps} from './StepCounter';
+import {total} from './stepModel';
+import {LiveTrace,useMotionOff} from './LiveTrace';
+import {Offset} from './Scroll';
+import Animated,{useAnimatedStyle} from 'react-native-reanimated';
+import * as SecureStore from 'expo-secure-store';
+import {Field} from './ui';
 import type { Journal } from './storage';
 import { todayState, todayPlan, dateKey, offsetDate, exercises } from './trainingModel';
 import { getWellnessSummary } from './Wellness';
@@ -88,6 +94,12 @@ export function Home({
   go: (s: Screen, offset?: number) => void;
   quick: () => void;
 }) {
+  const {goal,log}=useSteps();
+  const steps=log.days[log.day]?total(log.days[log.day]):0;
+  const [proteinGoal,setGoal]=useState(0),[draft,type]=useState<string|null>(null),[issue,setIssue]=useState(false);
+  React.useEffect(()=>{SecureStore.getItemAsync('forge.proteinGoal').then(v=>{if(v)setGoal(Number(v)||0)}).catch(()=>{})},[]);
+  const scroll=React.useContext(Offset),quiet=useMotionOff();
+  const tilt=useAnimatedStyle(()=>({transform:[{scale:1.1},{rotate:quiet?'0deg':Math.min(4,(scroll?.value??0)/42)+'deg'}]}));
   const { wide, small } = useLayout();
   const c = usePalette(),
     t = copy[j.language],
@@ -210,10 +222,10 @@ export function Home({
         })}
       </View>
 
-      <ImageBackground
-        source={require('../assets/equipment.jpg')}
+      <View
         style={{ overflow: 'hidden', borderRadius: 24, borderWidth: 1, borderColor: c.line }}
       >
+        <Animated.Image resizeMode="cover" source={require('../assets/equipment.jpg')} style={[{position:'absolute',width:'100%',height:'100%'},tilt]}/>
         <LinearGradient
           start={{ x: 0, y: 0.5 }}
           end={{ x: 1, y: 0.7 }}
@@ -235,9 +247,8 @@ export function Home({
           <Text
             style={{
               color: ink.ink,
-              fontSize: wide ? 36 : 28,
+              ...typography.title, fontSize: wide ? 42 : 35,
               letterSpacing: -0.8,
-              fontWeight: '900',
               marginTop: 15,
               maxWidth: '90%',
             }}
@@ -279,7 +290,27 @@ export function Home({
             <Feather color={ink.accentInk} name="arrow-up-right" size={17} />
           </Target>
         </LinearGradient>
-      </ImageBackground>
+      </View>
+      <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
+        <Text style={[typography.h,{color:c.ink}]}>Today</Text>
+        <Target onPress={()=>type(String(proteinGoal||''))} style={{minHeight:48,justifyContent:'center'}}><Text style={{color:c.muted,fontWeight:'600'}}>Protein goal  ›</Text></Target>
+      </View>
+      {draft!=null&&<Card><Field placeholder="Optional daily goal in grams" value={draft} keyboardType="number-pad" onChangeText={type} maxLength={3}/>
+      <Button secondary disabled={!/^\d{0,3}$/.test(draft)} title={+draft?'Save goal':'Clear goal'} onPress={()=>void SecureStore.setItemAsync('forge.proteinGoal',draft).then(()=>{setGoal(+draft);type(null)}).catch(()=>setIssue(true))}/>
+      {issue&&<Body>Could not save your goal.</Body>}<Button secondary title="Cancel" onPress={()=>type(null)}/></Card>}
+      <View style={{flexDirection:'row',gap:6,justifyContent:'space-between',flexWrap:'wrap'}}>
+        {([['Steps',steps,goal,'steps'],['Protein',Math.round(w.protein??0),proteinGoal,'nutrition'],['Sets',recordedSets,plannedSets,'workouts']] as const).map(([label,value,max,to])=>{
+          const size=small?70:86;
+          const stat=value.toLocaleString()+(label==='Protein'?'g':'');
+          return <Target key={label} accessibilityLabel={label+' '+stat+(max?' of '+max:'')} onPress={()=>go(to)} style={{flex:1,alignItems:'center',minWidth:72,gap:6}}>
+           <View style={{width:size,height:size,alignItems:'center',justifyContent:'center'}}>
+           <View style={{position:'absolute'}}><LiveTrace label={label} description={stat} ring fraction={max?value/max:0} height={size} width={size} color={c.signal} track={c.line}/></View>
+           <Text adjustsFontSizeToFit numberOfLines={1} style={[typography.metric,{color:c.ink,fontSize:small?21:25,maxWidth:size-26}]}>{stat}</Text>
+           </View><Text style={{fontSize:13,fontWeight:'700',color:c.ink}}>{label}</Text>
+           <Text style={{color:c.muted,fontSize:11}}>{max?'of '+max.toLocaleString()+(label==='Protein'?'g':''):label==='Protein'?'No goal':'No plan'}</Text>
+          </Target>})}
+      </View>
+      <Label>QUICK ACTIONS</Label>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {controls.slice(0, 3).map(([icon, label, to]) => (
           <Target
@@ -306,33 +337,7 @@ export function Home({
           </Target>
         ))}
       </View>
-      <View style={{ flexDirection: small ? 'column' : 'row', gap: 10 }}>
-        <StepCounter open={() => go('steps')} />
-        <Target
-          accessibilityRole="button"
-          onPress={() => go('nutrition')}
-          style={{
-            flex: small ? undefined : 1,
-            padding: 15,
-            gap: 6,
-            borderRadius: 18,
-            backgroundColor: c.surface,
-            borderWidth: 1,
-            borderColor: c.line,
-          }}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Feather name="coffee" size={17} color={c.signal} />
-            <Text style={{ color: c.ink, fontWeight: '700', fontSize: 14 }}>Protein</Text>
-          </View>
-          <Text style={{ color: c.ink, fontWeight: '800', fontSize: 27 }}>
-            {w.protein == null ? '—' : Math.round(w.protein) + ' g'}
-          </Text>
-          <Text style={{ color: c.muted, fontSize: 12 }}>
-            {w.mealCount} meals · {t[11]}
-          </Text>
-        </Target>
-      </View>
+
 
       <View style={{ gap: 3, backgroundColor: c.surface, borderRadius: 20, paddingHorizontal: 16 }}>
         {controls.slice(3).map(([icon, label, to]) => (

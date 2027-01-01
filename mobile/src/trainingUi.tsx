@@ -1,3 +1,5 @@
+import Animated from 'react-native-reanimated';
+import {useTrackingScroll} from './Scroll';
 import { Action, bright, dark, Input, Surface, typography, useLayout } from './design';
 import Feather from '@expo/vector-icons/Feather';
 import * as Haptics from 'expo-haptics';
@@ -106,8 +108,9 @@ export function Page({
 }) {
   const c = useTrainingPalette(),
     { page } = useLayout();
+  const onScroll=useTrackingScroll();
   return (
-    <ScrollView
+    <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16}
       style={{ flex: 1, backgroundColor: c.bg }}
       scrollEnabled={scrollEnabled}
       keyboardShouldPersistTaps="handled"
@@ -116,7 +119,7 @@ export function Page({
       contentContainerStyle={page}
     >
       {children}
-    </ScrollView>
+    </Animated.ScrollView>
   );
 }
 export function durationText(ms: number) {

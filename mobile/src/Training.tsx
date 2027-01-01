@@ -1,3 +1,4 @@
+import {Segments} from './Shared';
 import { IconKey, Target } from './design';
 import { useTrainingPalette } from './trainingUi';
 import { useTranslate, useLocale } from './language';
@@ -22,7 +23,7 @@ import { Library } from './ExerciseLibrary';
 import { Live, Insights, Coach } from './trainingSessions';
 
 export type TrainingProps = {
-  initialOffset?: number;
+  openSession?:()=>void; explore?:()=>void; exitSession?:()=>void; initialOffset?: number;
   data: TrainingData;
   onChange: (data: TrainingData) => void;
   view?: 'workouts' | 'assistant' | 'analytics' | 'session';
@@ -42,7 +43,7 @@ export default function Training(props: TrainingProps) {
   );
 }
 function Workspace({
-  initialOffset = 0,
+  explore,openSession,exitSession,initialOffset = 0,
   data,
   onChange,
   view,
@@ -57,6 +58,7 @@ function Workspace({
   const [section, tab] = useState<'plan' | 'library' | 'session'>(
     view === 'session' ? 'session' : muscle ? 'library' : 'plan',
   );
+  const live=()=>openSession?openSession():tab('session');
   const [offset, setOffset] = useState(initialOffset),
     [weekly, setWeekly] = useState<boolean>(!initialOffset && !data.exceptions[dateKey()]),
     [edit, setEdit] = useState<number | null>(null);
@@ -123,7 +125,8 @@ function Workspace({
           setPick(null);
         }}
       />
-      {data.active && (
+      {explore&&<Button title="3D" icon="box" onPress={explore}/>}
+      {!openSession&&data.active && (
         <Button
           title="Live session"
           icon="play"
@@ -145,7 +148,7 @@ function Workspace({
         onChange={onChange}
         profile={profile}
         notifications={notifications}
-        onExit={() => tab('plan')}
+        onExit={exitSession??(()=>tab('plan'))}
       />
     );
   if (detail)
@@ -270,25 +273,8 @@ function Workspace({
           );
         })}
       </View>
-      <Row>
-        <Button
-          active={weekly}
-          title="Weekly template"
-          onPress={() => {
-            setWeekly(true);
-            setEdit(null);
-          }}
-        />
-        <Button
-          active={!weekly}
-          title="This date"
-          onPress={() => {
-            setWeekly(false);
-            setEdit(null);
-          }}
-        />
-      </Row>
-      {offset===0 && today.active && <Card><T kind="label">IN PROGRESS</T><T kind="h">{today.workout.name}</T><Button primary title="Resume session" onPress={()=>tab('session')}/></Card>}
+      <Segments labels={['Weekly template','This date']} index={weekly?0:1} choose={i=>{setWeekly(i===0);setEdit(null)}}/>
+      {offset===0 && today.active && <Card><T kind="label">IN PROGRESS</T><T kind="h">{today.workout.name}</T><Button primary title="Resume session" onPress={live}/></Card>}
       {weekly && data.exceptions[key] && (
         <T kind="dim">This date has a separate plan. Choose “This date” to see it.</T>
       )}
@@ -316,7 +302,7 @@ function Workspace({
               title={data.active ? 'Resume session' : 'Start session'}
               onPress={() => {
                 if (!data.active) onChange({ ...data, active: startSession(routine) });
-                tab('session');
+                live();
               }}
             />
           )}

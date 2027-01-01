@@ -1,4 +1,7 @@
 import 'react-native-gesture-handler';
+import {useSharedValue} from 'react-native-reanimated';
+import {Offset} from './src/Scroll';
+import {Header,Navigation} from './src/Nav';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import {useFonts} from 'expo-font';
 import {MotionProvider} from './src/LiveTrace';
@@ -45,8 +48,6 @@ import { Page, Card, Label, Title, Body, Button, dark, bright, Theme } from './s
 Splash.setOptions({ duration: 400, fade: true });
 void Splash.preventAutoHideAsync().catch(() => {});
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const tabs = ['home', 'workouts', 'explore', 'steps', 'nutrition', 'profile'] as const;
-const icons = ['home', 'calendar', 'box', 'activity', 'coffee', 'user'] as const;
 export default function App() {
   const [fonts, fontError]=useFonts({
     BarlowExtra:require('@expo-google-fonts/barlow-condensed/800ExtraBold/BarlowCondensed_800ExtraBold.ttf'),
@@ -140,7 +141,11 @@ function Root() {
       });
   };
   const [planDay, setPlanDay] = useState(0);
+  const scroll=useSharedValue(0);
+  const previous=useRef<Screen>('home');
   const go = (s: Screen, offset = 0) => {
+    if(s!==screen)previous.current=screen;
+    scroll.value=0;
     setPlanDay(offset);
     setEdit(false);
     setMuscle(undefined);
@@ -292,6 +297,10 @@ function Root() {
       clearInterval(repeat);
     };
   }, [journal, session]);
+  const back=()=>{
+    const dest=previous.current;previous.current='home';
+    setEdit(false);demoTo(undefined);setMuscle(undefined);scroll.value=0;screenTo(dest);
+  };
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (edit) {
@@ -299,7 +308,7 @@ function Root() {
         return true;
       }
       if (screen !== 'home') {
-        go('home');
+        back();
         return true;
       }
       return false;
@@ -364,21 +373,10 @@ function Root() {
     });
     go('session');
   };
-  const stepTitle = { English: 'Steps', हिन्दी: 'कदम', తెలుగు: 'అడుగులు' }[
-    journal?.language ?? 'English'
-  ];
-  const tabTitles = [t[0], t[1], '3D', stepTitle, t[3], t[4]];
-  const tab = tabs.includes(screen as (typeof tabs)[number])
-    ? screen
-    : screen === 'photo'
-      ? 'nutrition'
-      : screen === 'form'
-        ? 'home'
-        : ['session', 'analytics', 'assistant'].includes(screen)
-          ? 'workouts'
-          : 'profile';
+  const props={go,screen,quick,back,active:!!journal?.training.active};
+  const focused=screen==='session'&&props.active;
   return (
-    <LanguageContext.Provider value={journal?.language ?? 'English'}>
+    <Offset.Provider value={scroll}><LanguageContext.Provider value={journal?.language ?? 'English'}>
       <Theme.Provider value={c}>
         <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
           <StatusBar
@@ -418,64 +416,7 @@ function Root() {
               />
             ) : (
               <>
-                {!compact && (screen !== 'explore' || !!demo) && (
-                  <View
-                    style={{
-                      width: '100%',
-                      maxWidth: 960,
-                      alignSelf: 'center',
-                      paddingHorizontal: 16,
-                      paddingVertical: 3,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 8,
-                    }}
-                  >
-                    <Target
-                      accessibilityLabel="Home"
-                      onPress={() => go('home')}
-                      style={{
-                        minHeight: 44,
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 5,
-                        flexShrink: 1,
-                      }}
-                    >
-                      <Feather name="zap" size={23} color={c.signal} />
-                      <Text
-                        style={{
-                          fontSize: 18,
-                          fontWeight: '900',
-                          fontStyle: 'italic',
-                          letterSpacing: -0.6,
-                          color: c.ink,
-                        }}
-                      >
-                        FORGE
-                      </Text>
-                    </Target>
-                    <View style={{ flexDirection: 'row', gap: 8 }}>
-                      {journal.training.active && screen !== 'session' && (
-                        <IconKey
-                          c={c}
-                          name="play"
-                          label="Resume workout"
-                          selected
-                          onPress={() => go('session')}
-                        />
-                      )}
-                      <IconKey
-                        c={c}
-                        name="bell"
-                        label="Reminder settings"
-                        selected={screen === 'reminders'}
-                        onPress={() => go('reminders')}
-                      />
-                    </View>
-                  </View>
-                )}
+                {!focused && (!compact||!['home','workouts','nutrition','profile'].includes(screen)) && screen!=='explore' && <Header {...props}/>}
                 <View style={{ flex: 1, flexDirection: rail ? 'row-reverse' : 'column' }}>
                   <View style={{ flex: 1 }}>
                     {screen === 'home' ? (
@@ -548,7 +489,7 @@ function Root() {
                       />
                     ) : (
                       <Training
-                        view={screen}
+                        view={screen} openSession={()=>go('session')} exitSession={()=>go('workouts')} explore={()=>go('explore')}
                         initialOffset={planDay}
                         data={journal.training}
                         profile={journal.profile}
@@ -564,80 +505,14 @@ function Root() {
                       />
                     )}
                   </View>
-                  <View
-                    style={{
-                      width: rail ? 88 : '100%',
-                      flexShrink: 0,
-                      backgroundColor: c.bg,
-                      borderTopWidth: rail ? 0 : 1,
-                      borderRightWidth: rail ? 1 : 0,
-                      borderColor: c.line,
-                    }}
-                  >
-                    <ScrollView
-                      horizontal={!rail}
-                      keyboardShouldPersistTaps="handled"
-                      showsHorizontalScrollIndicator={false}
-                      contentContainerStyle={{
-                        flexGrow: 1,
-                        alignItems: 'stretch',
-                        justifyContent: 'center',
-                        paddingVertical: 5,
-                        paddingHorizontal: 4,
-                      }}
-                    >
-                      {tabs.map((v, i) => {
-                        const selected = v === tab,
-                          color = selected ? c.signal : c.muted;
-                        return (
-                          <Target
-                            key={v}
-                            accessibilityRole="tab"
-                            accessibilityLabel={i === 2 ? t[2] : tabTitles[i]}
-                            accessibilityState={{ selected }}
-                            onPress={() => go(v)}
-                            style={{
-                              flex: 1,
-                              minWidth: rail ? 70 : 48,
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              minHeight: rail ? (compact ? 52 : 68) : 55,
-                              paddingVertical: compact ? 2 : 4,
-                              gap: compact ? 1 : 4,
-                            }}
-                          >
-                            <View
-                              style={{
-                                paddingHorizontal: 10,
-                                paddingVertical: 4,
-                                borderRadius: 12,
-                                backgroundColor: selected ? c.tinted : 'transparent',
-                              }}
-                            >
-                              <Feather name={icons[i]} size={21} color={color} />
-                            </View>
-                            <Text
-                              style={{
-                                color,
-                                textAlign: 'center',
-                                fontSize: small ? 10 : 11,
-                                fontWeight: selected ? '800' : '600',
-                              }}
-                            >
-                              {tabTitles[i]}
-                            </Text>
-                          </Target>
-                        );
-                      })}
-                    </ScrollView>
-                  </View>
+                  {!focused&&screen!=='steps'&&<Navigation {...props}/>}
                 </View>
               </>
             )}
           </KeyboardAvoidingView>
         </SafeAreaView>
       </Theme.Provider>
-    </LanguageContext.Provider>
+    </LanguageContext.Provider></Offset.Provider>
   );
 }
 function Achievements({ j }: { j: Journal }) {
