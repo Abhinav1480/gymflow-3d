@@ -1,3 +1,6 @@
+import {LiveTrace,useMotionOff} from '../LiveTrace';
+import {Count} from '../Shared';
+import Motion,{SlideInDown} from 'react-native-reanimated';
 import {ink} from '../theme';
 import { useReducedMotion, dark, useViewport } from '../design';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -94,12 +97,16 @@ function Session({
   const lock = useRef(false),
     live = useRef(true),
     line = useRef(new Animated.Value(0)).current;
+  const quiet=useMotionOff();
   const source = useMemo(
     () => ({ html: mode === 'barcode' ? '' : imagePage(mode === 'label') }),
     [mode],
   );
   useEffect(() => {
     live.current = true;
+    return ()=>{live.current=false};
+  },[]);
+  useEffect(()=>{
     const loop = Animated.loop(
       Animated.sequence(
         [1, 0].map((toValue) =>
@@ -111,13 +118,12 @@ function Session({
         ),
       ),
     );
-    if (!reduced) loop.start();
+    if (!reduced && !quiet && busy) loop.start();
     else line.setValue(0);
     return () => {
       loop.stop();
-      live.current = false;
     };
-  }, [reduced]);
+  }, [reduced,busy,quiet]);
   useEffect(() => {
     if (!busy) return;
     const timer = setTimeout(() => {
@@ -270,7 +276,7 @@ function Session({
   );
   if (matches || draft || error)
     return (
-      <Page>
+      <Motion.View style={{flex:1}} entering={quiet?undefined:SlideInDown.duration(265)}><Page>
         {actions}
         {thumb ? (
           <Image source={{ uri: thumb }} resizeMode="contain" style={{ height: 170 }} />
@@ -278,6 +284,7 @@ function Session({
         {!!error && <T>{error}</T>}
         {matches && (
           <Card>
+            {picked.map(food=><View key={food.id}><T>{food.name} · per 100 {food.unit??'g'}</T><Row>{(['protein','fiber','carbs','fat'] as const).map(k=>food.per100[k]!=null?<Count key={k} style={{fontSize:18}} value={food.per100[k]!} suffix={'g '+k}/>:null)}</Row></View>)}
             <T kind="h">{matches.length ? 'Check each food' : 'No exact food match'}</T>
             <T kind="dim">{raw || 'No reliable visual category. Choose the items below.'}</T>
             <T>
@@ -424,7 +431,7 @@ function Session({
           <Button title="Scan barcode" onPress={() => reset('barcode')} />
           <Button title="Scan label" onPress={() => reset('label')} />
         </Row>
-      </Page>
+      </Page></Motion.View>
     );
   const viewfinder = (
     <View
@@ -439,26 +446,14 @@ function Session({
         <View
           style={{
             height: '85%',
-            borderWidth: 2,
-            borderColor: ink.signal,
+            borderWidth: 1,
+            borderColor: ink.chart,
             borderRadius: 26,
             overflow: 'hidden',
           }}
         >
-          <Animated.View
-            style={{
-              height: 2,
-              backgroundColor: ink.signal,
-              transform: [
-                {
-                  translateY: line.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [12, 124],
-                  }),
-                },
-              ],
-            }}
-          />
+          {[0,1,2,3].map(i=><Animated.View key={i} style={{position:'absolute',top:i<2?0:undefined,bottom:i>=2?0:undefined,left:i%2?undefined:0,right:i%2?0:undefined,width:42,height:42,borderColor:ink.signal,borderTopWidth:i<2?4:0,borderBottomWidth:i>=2?4:0,borderLeftWidth:i%2?0:4,borderRightWidth:i%2?4:0,opacity:line.interpolate({inputRange:[0,1],outputRange:[1,.62]})}}/>)}
+          {busy&&<Animated.View style={{transform:[{translateY:line.interpolate({inputRange:[0,1],outputRange:[12,124]})}]}}><LiveTrace label="Analysing image" fraction={1} height={14} stroke={2}/></Animated.View>}
         </View>
       ) : (
         <Card>
@@ -589,7 +584,7 @@ function Session({
           style={[
             StyleSheet.absoluteFill,
             {
-              backgroundColor: ink.shade,
+              backgroundColor: ink.scrim,
               alignItems: 'center',
               justifyContent: 'center',
               gap: 20,

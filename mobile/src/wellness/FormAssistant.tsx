@@ -1,3 +1,4 @@
+import {Readings,SkeletonTrace} from './Tracking';
 import {ink} from '../theme';
 import React, { useEffect, useRef, useState } from 'react';
 import { Linking, AppState, Image, Text, View } from 'react-native';
@@ -148,48 +149,7 @@ function Form() {
               style={{ position: 'absolute', width: '100%', height: '100%' }}
             />
           )}
-          {active &&
-            edges.map(([a, b]) => {
-              const first = points.find((p) => p.name === a && p.confidence > 0.55),
-                second = points.find((p) => p.name === b && p.confidence > 0.55);
-              if (!first || !second) return null;
-              const x = ((first.x + second.x) * scale * aspect) / 2 + dx,
-                y = ((first.y + second.y) * scale) / 2 + dy;
-              const vx = (second.x - first.x) * scale * aspect,
-                vy = (second.y - first.y) * scale,
-                len = Math.hypot(vx, vy);
-              return (
-                <View
-                  key={a + b}
-                  style={{
-                    position: 'absolute',
-                    left: x - len / 2,
-                    top: y - 1.5,
-                    width: len,
-                    height: 3,
-                    backgroundColor: signal,
-                    transform: [{ rotate: Math.atan2(vy, vx) + 'rad' }],
-                  }}
-                />
-              );
-            })}
-          {active &&
-            points
-              .filter((p) => p.confidence > 0.55)
-              .map((p) => (
-                <View
-                  key={p.name}
-                  style={{
-                    position: 'absolute',
-                    left: dx + p.x * scale * aspect - 3,
-                    top: dy + p.y * scale - 3,
-                    width: 6,
-                    height: 6,
-                    borderRadius: 3,
-                    backgroundColor: ink.ink,
-                  }}
-                />
-              ))}
+          {active&&width>0&&<SkeletonTrace pattern={pattern} status={status} edges={edges} points={points.map(p=>({...p,x:dx+p.x*scale*aspect,y:dy+p.y*scale}))}/>}
           {active && (
             <View
               pointerEvents="none"
@@ -214,8 +174,7 @@ function Form() {
             </View>
           )}
         </View>
-        <T kind="h">{status.reps} estimated reps</T>
-        <T>Landmark confidence · {Math.round(status.confidence * 100)}%</T>
+        <Readings state={status} signal={signal}/>
         <T kind="dim">{status.feedback}</T>
       </Card>
       <Button

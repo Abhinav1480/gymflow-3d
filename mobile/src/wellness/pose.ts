@@ -7,6 +7,8 @@ export interface Point {
 export type Pattern = 'Squat' | 'Curl';
 export type Phase = 'unknown' | 'extended' | 'flexed';
 export interface RepState {
+  angle?: number;
+  side?: string;
   phase: Phase;
   reps: number;
   confidence: number;
@@ -31,8 +33,7 @@ export function advancePose(
   const confidence = quality(best);
   if (confidence < 0.55)
     return {
-      ...previous,
-      phase: 'unknown',
+      ...previous, angle:undefined, side:undefined, phase: 'unknown',
       confidence,
       feedback: 'Keep the working joints in view. Try a side angle.',
     };
@@ -44,8 +45,7 @@ export function advancePose(
   const length = Math.hypot(ax, ay) * Math.hypot(cx, cy);
   if (length < 0.0001)
     return {
-      ...previous,
-      phase: 'unknown',
+      ...previous, angle:undefined, side:undefined, phase: 'unknown',
       confidence: 0,
       feedback: 'Move the camera far enough back to see the joints.',
     };
@@ -53,14 +53,15 @@ export function advancePose(
     (Math.acos(Math.max(-1, Math.min(1, (ax * cx + ay * cy) / length))) * 180) /
     Math.PI;
   const flexed = pattern === 'Squat' ? 125 : 90;
-  let phase = previous.phase;
-  if (angle < flexed && previous.phase === 'extended') phase = 'flexed';
+  const side=a.name.startsWith('left')?'left':'right';
+  let phase:Phase=previous.side && previous.side!==side?'unknown':previous.phase;
+  if (angle < flexed && phase === 'extended') phase = 'flexed';
   if (angle > 155) phase = 'extended';
   return {
-    phase,
+    phase,angle,side,
     reps:
       previous.reps +
-      (previous.phase === 'flexed' && phase === 'extended' ? 1 : 0),
+      ((!previous.side||previous.side===side)&&previous.phase === 'flexed' && phase === 'extended' ? 1 : 0),
     confidence,
     feedback:
       phase === 'unknown'
