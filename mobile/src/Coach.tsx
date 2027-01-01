@@ -1,7 +1,7 @@
 import React, {useState} from 'react';
 import {Alert, Text, View} from 'react-native';
 import {Body, Button, Card, Choices, Field, Label, usePalette} from './ui';
-import {dateKey, exercises, initialTraining, todayPlan, weekdays} from './trainingModel';
+import {dateKey, exercises, initialTraining, todayState, weekdays} from './trainingModel';
 import type {Journal} from './storage';
 import type {Screen} from './Home';
 
@@ -27,7 +27,7 @@ export default function Coach({journal,save,go}:{
   const requiredWeeks=first?12:36;
   const requiredDays=first?24:72;
   const progress=Math.min(1,weeks/requiredWeeks,dates.size/requiredDays);
-  const routine=training.active??todayPlan(training);
+  const routine=todayState(training).workout;
   const all=[...exercises,...training.custom];
   const done=dates.has(dateKey())&&!training.active;
   const recovery=!routine.items.length||done;

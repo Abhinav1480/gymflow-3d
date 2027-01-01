@@ -38,7 +38,7 @@ const fragment=[
  'vec2 grid=abs(fract(world.xz/.40+.5)-.5);float line=1.-smoothstep(.001,.007,min(grid.x,grid.y));',
  'float shade=max(occlusion(shadows[0],.12),max(occlusion(shadows[1],.12),occlusion(shadows[2],.35)));',
  'vec3 ground=mix(vec3(.043,.051,.071),vec3(.17,.185,.222),exp(-r*r*1.95));',
- 'float fade=1.-smoothstep(.48,2.3,r);gl_FragColor=vec4(mix(vec3(.043,.051,.071),ground*(1.-shade*.94),smoothstep(.0,floorFade,gl_FragCoord.y))*fade,fade);return;}',
+ 'float fade=1.-smoothstep(.48,2.3,r);gl_FragColor=vec4(mix(vec3(.043,.051,.071),ground*(1.-shade*.94),smoothstep(.0,floorFade,gl_FragCoord.y)*fade),1.0);return;}',
  'float light=.41+.60*max(dot(N,normalize(vec3(-.55,.82,.7))),0.)+.33*max(dot(N,normalize(vec3(.7,.35,-.7))),0.);gl_FragColor=vec4(color*light,1.);}'
 ].join('\n');
 const prog=gl.createProgram();

@@ -281,8 +281,7 @@ export default function ProfileView({
           )
         ) : (
           <Body>
-            Cloud accounts require a configured Supabase project. Your journal is saved on this
-            device.
+            Saved on this device. Export your journal to keep a backup.
           </Body>
         )}
         <Button

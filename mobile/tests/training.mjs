@@ -113,3 +113,14 @@ test('pause intervals remain idempotent across reloads and old sessions retain u
   const old = {...first};delete old.pausedAt;delete old.pauses;
   assert.equal(m.finishSession(m.resumeSession(old,4000),7000).pauses, undefined);
 });
+
+test('active session overrides a scheduled rest day without modifying the template',()=>{
+ const d=m.initialTraining({days:[]});
+ d.active=m.startSession(m.presetRoutines[0],monday.getTime());
+ const today=m.todayState(d,monday);
+ assert.equal(today.workout,d.active);
+ assert.equal(today.scheduled.items.length,0);
+ assert.match(m.assistantAnswer('What is my plan today?',d,{},undefined,monday),/in progress/);
+ d.active=null;
+ assert.match(m.assistantAnswer('What is my plan today?',d,{},undefined,monday),/rest day/);
+});

@@ -1,3 +1,4 @@
+import {usePalette} from './ui';
 import React, { useState } from 'react';
 import { View, Switch } from 'react-native';
 import { Button, Card, Field, Page, Row, T, ThemeContext } from './trainingUi';
@@ -171,6 +172,7 @@ function ReminderSettings({
   onChange,
   workoutDays = [],
 }: Common & { workoutDays?: number[] }) {
+  const colors=usePalette();
   const [draft, setDraft] = useState<Preferences>(value.reminders),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState('');
@@ -230,7 +232,7 @@ function ReminderSettings({
       {(Object.keys(categoryLabels) as Category[]).map((k) => (
         <Card key={k}>
           <Row>
-            <Switch
+            <Switch trackColor={{false:colors.chart,true:colors.signal}} thumbColor={draft.enabled[k]?colors.accentInk:colors.ink} style={{minHeight:48}}
               disabled={busy}
               accessibilityLabel={categoryLabels[k]}
               value={Boolean(draft.enabled[k])}

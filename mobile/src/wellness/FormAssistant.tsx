@@ -1,3 +1,4 @@
+import {ink} from '../theme';
 import React, { useEffect, useRef, useState } from 'react';
 import { Linking, AppState, Image, Text, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -77,7 +78,7 @@ function Form() {
   ];
   // Use the analyzed frame for the overlay so asynchronous camera capture does not displace joints.
   const tracking = active && status.confidence >= 0.55;
-  const signal = tracking ? '#70efa6' : '#ff847e';
+  const signal = tracking ? ink.signal : ink.danger;
   const height = active ? 250 : 98,
     scale = Math.min(width / aspect, height),
     dx = (width - scale * aspect) / 2,
@@ -111,10 +112,10 @@ function Form() {
         <View
           style={{
             height,
-            backgroundColor: '#101414',
+            backgroundColor: ink.bg,
             justifyContent: 'center',
             borderWidth: 1,
-            borderColor: active ? signal : '#393e40',
+            borderColor: active ? signal : ink.line,
             overflow: 'hidden',
             borderRadius: 12,
           }}
@@ -134,7 +135,7 @@ function Form() {
             />
           )}
           {!active && (
-            <Text style={{ color: '#d1d8d5', textAlign: 'center', paddingHorizontal: 12 }}>
+            <Text style={{ color: ink.muted, textAlign: 'center', paddingHorizontal: 12 }}>
               {pattern === 'Squat'
                 ? 'Frame your hip, knee and ankle from the side.'
                 : 'Frame your shoulder, elbow and wrist from the side.'}
@@ -185,7 +186,7 @@ function Form() {
                     width: 6,
                     height: 6,
                     borderRadius: 3,
-                    backgroundColor: '#ffffff',
+                    backgroundColor: ink.ink,
                   }}
                 />
               ))}
@@ -202,14 +203,14 @@ function Form() {
                 paddingHorizontal: 8,
                 paddingVertical: 4,
                 borderRadius: 6,
-                backgroundColor: '#101414',
+                backgroundColor: ink.bg,
               }}
             >
               <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: signal }} />
               <Text style={{ color: signal, fontWeight: '700' }}>
                 {tracking ? 'Tracking' : 'Finding joints'}
               </Text>
-              <Text style={{ color: '#ffffff' }}>{status.reps} reps</Text>
+              <Text style={{ color: ink.ink }}>{status.reps} reps</Text>
             </View>
           )}
         </View>

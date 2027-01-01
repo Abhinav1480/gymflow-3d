@@ -1,3 +1,4 @@
+import {ink} from './theme';
 import { Target, Progress, typography } from './design';
 import { useTranslate, useLocale } from './language';
 import React, { useEffect, useState } from 'react';
@@ -192,7 +193,7 @@ export function Live({
         )}
         <T kind="title">{e?.name ?? 'Session review'}</T>
         <T kind="dim">
-          {s.name} · {numberOfSets(s)} sets logged
+          {s.name} · {numberOfSets(s)} {numberOfSets(s)===1?'set':'sets'} logged
         </T>
       </Card>
       {e && item ? (
@@ -205,7 +206,7 @@ export function Live({
                   flex: 1,
                   height: 4,
                   backgroundColor:
-                    i === s.current ? '#b8ec3c' : part.records.length ? '#769031' : '#37393a',
+                    i === s.current ? ink.signal : part.records.length ? ink.mellow : ink.line,
                 }}
               />
             ))}
@@ -427,7 +428,7 @@ export function Insights({ data }: { data: TrainingData }) {
     c = useColors();
   const days = Array.from({ length: period }, (_, i) => dateKey(offsetDate(i - period + 1))),
     all = [...exercises, ...data.custom];
-  const entries = data.history.filter((s) => days.includes(dateKey(new Date(s.started)))),
+  const entries = data.history.filter((s) => days.includes(dateKey(new Date(s.ended ?? s.started)))),
     grouped = days.map((d) => entries.filter((e) => dateKey(new Date(e.started)) === d));
   const minutes = grouped.map((group) =>
     Math.round(group.reduce((sum, e) => sum + e.elapsedMs / 60000, 0)),
@@ -444,7 +445,7 @@ export function Insights({ data }: { data: TrainingData }) {
     maxSets = Math.max(1, ...Object.values(muscles));
   const selectedRows = entries.filter(
     (s) =>
-      (!selected || selected === dateKey(new Date(s.started))) &&
+      (!selected || selected === dateKey(new Date(s.ended ?? s.started))) &&
       (!movement || s.items.some((i) => i.exerciseId === movement && i.records.length)),
   );
   return (
@@ -583,7 +584,7 @@ export function Insights({ data }: { data: TrainingData }) {
       )}
       {selectedRows.map((s) => (
         <Card key={s.id}>
-          <T kind="label">{new Date(s.started).toLocaleDateString()}</T>
+          <T kind="label">{new Date(s.ended ?? s.started).toLocaleDateString()}</T>
           <T kind="h">{s.name}</T>
           <T kind="dim">
             {durationText(s.elapsedMs)} · {numberOfSets(s)} sets

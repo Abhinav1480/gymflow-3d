@@ -60,6 +60,12 @@ export function offsetDate(delta: number, from = new Date()) {
 export function todayPlan(data: TrainingData, date = new Date()): Routine {
   return data.exceptions[dateKey(date)] ?? data.week[date.getDay()];
 }
+/** An unfinished workout is always resumable, even on a planned rest day. */
+export function todayState(data: TrainingData, now=new Date()){
+ const scheduled=todayPlan(data,now);
+ const completed=data.history.filter(s=>s.ended && dateKey(new Date(s.ended))===dateKey(now));
+ return {scheduled, workout:data.active??scheduled, active:data.active, completed};
+}
 export const restDay = (): Routine => ({ name: 'Rest & recovery', items: [] });
 export function prescription(id: string): Prescription {
   return {
@@ -319,7 +325,8 @@ export function assistantAnswer(
       '.'
     );
   if (/plan|today|workout|schedule/.test(prompt)) {
-    const r = todayPlan(data, now);
+    const {workout:r,active}=todayState(data,now);
+    if(active) return active.name+' is in progress. Resume your session when ready.';
     return r.items.length
       ? r.name +
           ' today: ' +

@@ -37,7 +37,7 @@ export function T({
               : kind === 'dim'
                 ? typography.small
                 : typography.body,
-        { color: label ? c.signal : kind === 'dim' ? c.dim : c.text, flexShrink: 1 },
+        { color: label ? c.muted : kind === 'dim' ? c.dim : c.text, flexShrink: 1 },
         style,
       ]}
     >

@@ -22,6 +22,11 @@ subprojects { child ->
 }
 `;
     }
+    // Keep regenerated and previously prebuilt Windows projects in sync.
+    mod.modResults.contents = mod.modResults.contents.replace(
+      'child.name in ["expo-sqlite", "expo-modules-core"]',
+      'child.name in ["expo-sqlite", "expo-modules-core", "react-native-reanimated", "shopify_react-native-skia"]'
+    );
     return mod;
   });
 }

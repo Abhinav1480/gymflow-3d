@@ -1,3 +1,4 @@
+import {ink} from './theme';
 import { useLayout, Target, Progress, dark, typography } from './design';
 import * as Haptics from 'expo-haptics';
 import React, { useState } from 'react';
@@ -7,7 +8,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Coach from './Coach';
 import StepCounter from './StepCounter';
 import type { Journal } from './storage';
-import { todayPlan, dateKey, offsetDate, exercises } from './trainingModel';
+import { todayState, todayPlan, dateKey, offsetDate, exercises } from './trainingModel';
 import { getWellnessSummary } from './Wellness';
 import { Page, Title, Label, Body, Card, Button, usePalette } from './ui';
 export type Screen =
@@ -91,16 +92,12 @@ export function Home({
   const c = usePalette(),
     t = copy[j.language],
     day = new Date(),
-    r = todayPlan(j.training),
+    {scheduled:r, active, completed:done}=todayState(j.training,day),
     w = getWellnessSummary(j.wellness);
   const [selected, setSelected] = useState(0);
   const selectedDay = offsetDate(selected);
   const planned = todayPlan(j.training, selectedDay);
-  const done = j.training.history.filter(
-    (s) => s.ended && dateKey(new Date(s.ended)) === dateKey(day),
-  );
-  const all = [...exercises, ...j.training.custom],
-    active = j.training.active;
+  const all = [...exercises,...j.training.custom];
   const plannedSets = (active?.items ?? r.items).reduce((n, i) => n + i.sets, 0);
   const recordedSets = active
     ? active.items.reduce((n, i) => n + i.records.length, 0)
@@ -202,7 +199,7 @@ export function Home({
                   height: 4,
                   borderRadius: 3,
                   backgroundColor: filled
-                    ? '#749D41'
+                    ? ink.mellow
                     : todayPlan(j.training, d).items.length
                       ? c.muted
                       : 'transparent',
@@ -220,12 +217,12 @@ export function Home({
         <LinearGradient
           start={{ x: 0, y: 0.5 }}
           end={{ x: 1, y: 0.7 }}
-          colors={['#101511', '#101511bb', '#0d141326']}
+          colors={[ink.bg, ink.shade, ink.mist]}
           style={{ padding: wide ? 28 : 18, gap: 10 }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <View style={{ height: 7, width: 7, borderRadius: 4, backgroundColor: '#c2ff39' }} />
-            <Text style={{ color: '#eaffb9', fontSize: 11, fontWeight: '900', letterSpacing: 1.6 }}>
+            <View style={{ height: 7, width: 7, borderRadius: 4, backgroundColor: ink.signal }} />
+            <Text style={{ color: ink.soft, fontSize: 11, fontWeight: '900', letterSpacing: 1.6 }}>
               {selected
                 ? selectedDay.toLocaleDateString(undefined, { weekday: 'long' }).toUpperCase()
                 : active
@@ -237,7 +234,7 @@ export function Home({
           </View>
           <Text
             style={{
-              color: 'white',
+              color: ink.ink,
               fontSize: wide ? 36 : 28,
               letterSpacing: -0.8,
               fontWeight: '900',
@@ -247,7 +244,7 @@ export function Home({
           >
             {workout.name}
           </Text>
-          <Text style={{ color: '#e7e8e5', fontSize: 13 }}>
+          <Text style={{ color: ink.ink, fontSize: 13 }}>
             {workout.items.length
               ? workout.items.length +
                 ' exercises  /  ' +
@@ -279,7 +276,7 @@ export function Home({
             <Text style={{ color: c.accentInk, fontWeight: '800', flexShrink: 1 }}>
               {selected ? t[12] : active ? t[13] : workout.items.length ? t[7] : t[8]}
             </Text>
-            <Feather color="#101406" name="arrow-up-right" size={17} />
+            <Feather color={ink.accentInk} name="arrow-up-right" size={17} />
           </Target>
         </LinearGradient>
       </ImageBackground>

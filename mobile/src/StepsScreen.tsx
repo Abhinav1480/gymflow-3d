@@ -1,3 +1,4 @@
+import {ink} from './theme';
 import { Target, useReducedMotion, useLayout, useViewport } from './design';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -78,7 +79,7 @@ function Dial({
     bounce.start();
     return () => bounce.stop();
   }, [value, reduced]);
-  const lime = '#c2ff39';
+  const lime = ink.signal;
   return (
     <View
       accessible
@@ -104,7 +105,7 @@ function Dial({
           width: size * 0.87,
           height: size * 0.87,
           borderRadius: size,
-          backgroundColor: '#b9fa3b',
+          backgroundColor: ink.signal,
           opacity: pulse.interpolate({
             inputRange: [0, 1],
             outputRange: [0.06, 0.2],
@@ -120,12 +121,12 @@ function Dial({
         }}
       />
       <LinearGradient
-        colors={['#23291d', '#10130f', '#0d0f10']}
+        colors={[ink.silhouette, ink.bg, ink.bg]}
         style={{
           width: size * 0.8,
           height: size * 0.8,
           borderRadius: size,
-          borderColor: '#394330',
+          borderColor: ink.line,
           borderWidth: 1,
           alignItems: 'center',
           justifyContent: 'center',
@@ -151,7 +152,7 @@ function Dial({
           style={{
             maxWidth: '90%',
             fontSize: size * 0.205,
-            color: '#f9fff2',
+            color: ink.ink,
             fontWeight: '900',
             letterSpacing: -1.8,
             fontVariant: ['tabular-nums'],
@@ -162,7 +163,7 @@ function Dial({
         </Animated.Text>
         <Text
           style={{
-            color: '#b4c2ac',
+            color: ink.muted,
             fontWeight: '700',
             fontSize: 11,
             letterSpacing: 1.1,
@@ -197,7 +198,7 @@ function Dial({
                 height: i % 5 ? 10 : 14,
                 borderRadius: 2,
                 backgroundColor:
-                  i < Math.round(fraction * 60) ? lime : i % 5 ? '#394237' : '#707C6B',
+                  i < Math.round(fraction * 60) ? lime : i % 5 ? ink.line : ink.ghost,
               }}
             />
           </View>
@@ -373,14 +374,14 @@ export function StepsScreen() {
               width: 7,
               height: 7,
               borderRadius: 5,
-              backgroundColor: running ? '#92d829' : c.muted,
+              backgroundColor: running ? ink.signal : c.muted,
             }}
           />
           <Text style={{ color: c.ink, fontSize: 12, fontWeight: '700' }}>{caption}</Text>
         </View>
       </View>
       <LinearGradient
-        colors={['#161b15', '#090b0b', '#171a18']}
+        colors={[ink.silhouette, ink.bg, ink.raised]}
         style={{ borderRadius: 24, padding: 16, gap: 12, borderWidth: 1, borderColor: c.line }}
       >
         <Dial
@@ -391,7 +392,7 @@ export function StepsScreen() {
           running={today && running}
           reduced={reduced}
         />
-        <Text style={{ textAlign: 'center', fontSize: 13, color: '#D4DECC', fontWeight: '600' }}>
+        <Text style={{ textAlign: 'center', fontSize: 13, color: ink.ink, fontWeight: '600' }}>
           {sums.some(Boolean)
             ? '7-day high  ·  ' + peak.toLocaleString() + ' steps'
             : 'No steps recorded in the last 7 days'}
@@ -417,7 +418,7 @@ export function StepsScreen() {
         )}
         <Text
           style={{
-            color: '#c3c9c1',
+            color: ink.muted,
             fontSize: 13,
             lineHeight: 18,
             textAlign: 'center',
@@ -462,7 +463,7 @@ export function StepsScreen() {
           >
             <KeyboardAvoidingView
               behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-              style={{ flex: 1, justifyContent: 'center', backgroundColor: '#000A', padding: 16 }}
+              style={{ flex: 1, justifyContent: 'center', backgroundColor: ink.scrim, padding: 16 }}
             >
               <ScrollView
                 keyboardShouldPersistTaps="handled"

@@ -1,3 +1,4 @@
+import {ink} from '../theme';
 import { useReducedMotion, dark, useViewport } from '../design';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -43,7 +44,7 @@ export function FoodScanner(props: Props) {
       animationType={reduced ? 'none' : 'slide'}
     >
       <ThemeContext.Provider value={false}>
-        <SafeAreaView style={{ flex: 1, backgroundColor: '#080c0a' }}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: ink.bg }}>
           <Session
             {...props}
             key={attempt}
@@ -439,7 +440,7 @@ function Session({
           style={{
             height: '85%',
             borderWidth: 2,
-            borderColor: '#c2ff39',
+            borderColor: ink.signal,
             borderRadius: 26,
             overflow: 'hidden',
           }}
@@ -447,7 +448,7 @@ function Session({
           <Animated.View
             style={{
               height: 2,
-              backgroundColor: '#c2ff39',
+              backgroundColor: ink.signal,
               transform: [
                 {
                   translateY: line.interpolate({
@@ -564,8 +565,9 @@ function Session({
                   title={mode === 'photo' ? 'Identify foods' : 'Read label'}
                   onPress={capture}
                 />
-                <View style={{ height: 46, overflow: 'hidden', borderRadius: 12 }}>
-                  <WebView
+                <View style={{ height: 50, backgroundColor:dark.raised, justifyContent:'center', overflow: 'hidden', borderRadius: 12 }}>
+                  <View pointerEvents="none" style={{position:'absolute',alignSelf:'center',zIndex:2,backgroundColor:dark.raised,width:'100%',alignItems:'center',justifyContent:'center',height:50}}><T style={{color:dark.ink}}>Choose from gallery</T></View>
+                  <WebView style={{backgroundColor:'transparent'}} containerStyle={{backgroundColor:'transparent'}}
                     source={source}
                     ref={web}
                     originWhitelist={['*']}
@@ -587,14 +589,14 @@ function Session({
           style={[
             StyleSheet.absoluteFill,
             {
-              backgroundColor: '#070e0bea',
+              backgroundColor: ink.shade,
               alignItems: 'center',
               justifyContent: 'center',
               gap: 20,
             },
           ]}
         >
-          <ActivityIndicator size="large" color="#c2ff39" />
+          <ActivityIndicator size="large" color={ink.signal} />
           <T>
             {mode === 'label'
               ? 'Reading label…'

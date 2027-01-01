@@ -1,3 +1,4 @@
+import {ink} from './theme';
 import React, { useEffect, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -13,49 +14,10 @@ import {
 import Feather from '@expo/vector-icons/Feather';
 import { useTranslate } from './language';
 
-export const dark = {
-  bg: '#090B0F',
-  surface: '#15191F',
-  raised: '#20252D',
-  line: '#303640',
-  input: '#101318',
-  ink: '#F4F6FA',
-  muted: '#ACB5C2',
-  accent: '#C2FA54',
-  accentInk: '#142005',
-  signal: '#C2FA54',
-  tinted: '#25321A',
-  focus: '#9BBFFF',
-  danger: '#FF9D96',
-  chart: '#8398AD',
-};
-export const bright: typeof dark = {
-  bg: '#F2F5F7',
-  surface: '#FFFFFF',
-  raised: '#EEF1F4',
-  line: '#CED5DF',
-  input: '#F8FAFC',
-  ink: '#131921',
-  muted: '#505F6E',
-  accent: '#C2FA54',
-  accentInk: '#142005',
-  signal: '#3E6400',
-  tinted: '#E3F3CD',
-  focus: '#174CB6',
-  danger: '#A02B32',
-  chart: '#536B82',
-};
-export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 };
-export const radius = { control: 14, card: 22, round: 50 };
-export const typography = {
-  label: { fontWeight: '700', fontSize: 11, letterSpacing: 1.45 },
-  title: { fontWeight: '900', fontSize: 30, letterSpacing: -0.9 },
-  h: { fontWeight: '700', fontSize: 20, letterSpacing: -0.35 },
-  body: { fontSize: 15, lineHeight: 22 },
-  small: { fontSize: 14, lineHeight: 20 },
-  action: { fontWeight: '700', fontSize: 15, textAlign: 'center', flexShrink: 1 },
-  metric: { fontSize: 28, fontWeight: '800', letterSpacing: -0.8, fontVariant: ['tabular-nums'] },
-} satisfies Record<string, TextStyle>;
+import { dark, space, radius, typography, motion } from './theme';
+export { dark, bright, space, radius, typography } from './theme';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { LiveTrace, useMotionOff } from './LiveTrace';
 export const Viewport = React.createContext<{ width: number; height: number } | null>(null);
 export function useViewport() {
   const win = useWindowDimensions(),
@@ -93,12 +55,19 @@ export function useReducedMotion() {
 }
 type Palette = typeof dark;
 type Icon = React.ComponentProps<typeof Feather>['name'];
+const AnimatedPress=Animated.createAnimatedComponent(Pressable);
 export function Target({ style, onFocus, onBlur, ...props }: PressableProps) {
+  const quiet = useMotionOff();
+  const scale = useSharedValue(1);
+  const animated = useAnimatedStyle(()=>({transform:[{scale:scale.value}]}));
+  const [pressed,press]=useState(false);
   const [focused, set] = useState(false);
   return (
-    <Pressable
+    <AnimatedPress
       accessibilityRole="button"
       {...props}
+      onPressIn={e=>{press(true);scale.value=quiet?1:withSpring(.97,motion.snappy);props.onPressIn?.(e)}}
+      onPressOut={e=>{press(false);scale.value=quiet?1:withSpring(1,motion.snappy);props.onPressOut?.(e)}}
       onFocus={(e) => {
         set(true);
         onFocus?.(e);
@@ -107,9 +76,9 @@ export function Target({ style, onFocus, onBlur, ...props }: PressableProps) {
         set(false);
         onBlur?.(e);
       }}
-      style={(state) => [
-        typeof style === 'function' ? style(state) : style,
-        state.pressed && { opacity: 0.68 },
+      style={[
+        typeof style === 'function' ? style({pressed}) : style,
+        animated, pressed && { opacity: 0.78 },
         focused && {
           borderColor: '#6695FF',
           borderWidth: 2,
@@ -148,7 +117,7 @@ export function Action({
       onPress={onPress}
       accessibilityState={{ selected, disabled: !!disabled }}
       style={{
-        minHeight: compact ? 44 : 48,
+        minHeight: 48,
         maxWidth: '100%',
         justifyContent: 'center',
         alignItems: 'center',
@@ -157,7 +126,7 @@ export function Action({
         paddingHorizontal: compact ? 13 : 17,
         paddingVertical: 10,
         borderWidth: 1,
-        borderRadius: compact ? radius.control : 17,
+        borderRadius: compact ? radius.round : radius.control,
         backgroundColor: disabled ? c.surface : primary ? c.accent : selected ? c.tinted : c.raised,
         borderColor: disabled ? c.line : primary ? c.accent : selected ? c.signal : c.line,
         opacity: disabled ? 0.68 : 1,
@@ -244,8 +213,8 @@ export function IconKey({
       disabled={disabled}
       onPress={onPress}
       style={{
-        minHeight: 44,
-        minWidth: 44,
+        minHeight: 48,
+        minWidth: 48,
         alignItems: 'center',
         justifyContent: 'center',
         borderRadius: radius.control,
@@ -269,22 +238,11 @@ export function Progress({
   c: Palette;
 }) {
   const fraction = Math.max(0, Math.min(1, value / Math.max(1, max)));
-  return (
-    <View
-      accessibilityRole="progressbar"
-      accessible
-      accessibilityLabel={label}
-      accessibilityValue={{ now: Math.round(fraction * 100), min: 0, max: 100 }}
-      style={{ height: 6, borderRadius: 4, backgroundColor: c.line, overflow: 'hidden' }}
-    >
-      <View
-        style={{
-          height: 6,
-          borderRadius: 4,
-          backgroundColor: c.signal,
-          width: (fraction * 100 + '%') as `${number}%`,
-        }}
-      />
-    </View>
-  );
+  return <LiveTrace label={label} fraction={fraction} height={12} track={c.line} color={c.signal}/>;
+}
+
+export function Skeleton({c}:{c:Palette}){
+ return <View accessible accessibilityLabel="Loading" style={{gap:12,padding:24,width:'100%',maxWidth:520}}>
+ {(['37%','100%','70%'] as const).map((width,i)=><View key={i} style={{height:i===1?128:16,width,backgroundColor:c.surface,borderRadius:16}}/>)}
+ </View>
 }

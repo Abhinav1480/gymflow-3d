@@ -14,7 +14,7 @@ import {
   presetRoutines,
   restDay,
   startSession,
-  todayPlan,
+  todayPlan, todayState,
   weekdays,
 } from './trainingModel';
 import type { Exercise, TrainingData, TrainingProfile, Routine } from './trainingModel';
@@ -58,7 +58,7 @@ function Workspace({
     view === 'session' ? 'session' : muscle ? 'library' : 'plan',
   );
   const [offset, setOffset] = useState(initialOffset),
-    [weekly, setWeekly] = useState(!initialOffset),
+    [weekly, setWeekly] = useState<boolean>(!initialOffset && !data.exceptions[dateKey()]),
     [edit, setEdit] = useState<number | null>(null);
   const [pick, setPick] = useState<Picker | null>(null),
     [detail, setDetail] = useState<Exercise | null>(null),
@@ -72,6 +72,7 @@ function Workspace({
   const date = offsetDate(offset),
     day = date.getDay(),
     key = dateKey(date);
+  const today = todayState(data);
   const routine = weekly ? data.week[day] : todayPlan(data, date);
   function save(r: Routine) {
     onChange(
@@ -287,13 +288,14 @@ function Workspace({
           }}
         />
       </Row>
+      {offset===0 && today.active && <Card><T kind="label">IN PROGRESS</T><T kind="h">{today.workout.name}</T><Button primary title="Resume session" onPress={()=>tab('session')}/></Card>}
       {weekly && data.exceptions[key] && (
         <T kind="dim">This date has a separate plan. Choose “This date” to see it.</T>
       )}
       <Card>
         <T kind="label">{date.toLocaleDateString(locale, { weekday: 'long' }).toUpperCase()}</T>
         <T kind="h" style={{ fontSize: 24 }}>
-          {routine.name}
+          {offset===0 && today.active ? 'Scheduled · ' : ''}{routine.name}
         </T>
         <T kind="dim">
           {routine.items.length
@@ -307,7 +309,7 @@ function Workspace({
             : 'Keep this day open for recovery or build a routine.'}
         </T>
         <Row>
-          {(routine.items.length > 0 || data.active) && (
+          {!(offset===0 && today.active) && (routine.items.length > 0 || data.active) && (
             <Button
               primary
               icon="play"

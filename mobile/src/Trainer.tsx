@@ -1,3 +1,4 @@
+import {ink} from './theme';
 import { useViewport, useReducedMotion, Target, dark } from './design';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
@@ -298,7 +299,7 @@ function TrainerPanel({ exercise, compact = false, explorer = false, onMuscleSel
           key={String(body)+rev}
           ref={web}
           source={source}
-          style={{ backgroundColor: '#06070b', flex: 1 }}
+          style={{ backgroundColor: ink.bg, flex: 1 }}
           originWhitelist={['*']}
           allowFileAccess={false}
           allowFileAccessFromFileURLs={false}
@@ -385,7 +386,7 @@ function TrainerPanel({ exercise, compact = false, explorer = false, onMuscleSel
           />
           <View
             style={{
-              backgroundColor: '#191b1c',
+              backgroundColor: ink.raised,
               padding: 20,
               gap: 12,
               borderTopLeftRadius: 26,
@@ -437,7 +438,7 @@ function TrainerPanel({ exercise, compact = false, explorer = false, onMuscleSel
     </>
   );
   const atlas = (full: boolean) => (
-    <View style={{ flex: 1, backgroundColor: '#0b0d12' }}>
+    <View style={{ flex: 1, backgroundColor: ink.stage }}>
       {viewer(full)}
       {sheets}
     </View>
@@ -599,11 +600,11 @@ function TrainerPanel({ exercise, compact = false, explorer = false, onMuscleSel
           </View>
           {overlay && (
             <Text style={s.note}>
-              <Text style={{ color: '#c2ff39' }}>
+              <Text style={{ color: ink.signal }}>
                 {tr('Primary')} · {tr(selected[2])}
               </Text>
               {selected[3] ? (
-                <Text style={{ color: '#89d9ff' }}>
+                <Text style={{ color: ink.secondary }}>
                   {'   '}
                   {tr('Secondary')} · {tr(selected[3])}
                 </Text>
@@ -624,7 +625,7 @@ function TrainerPanel({ exercise, compact = false, explorer = false, onMuscleSel
         animationType={reduced ? 'none' : 'fade'}
         onRequestClose={() => setFullscreen(false)}
       >
-        <SafeAreaView style={{ flex: 1, backgroundColor: '#06070b' }}>{atlas(true)}</SafeAreaView>
+        <SafeAreaView style={{ flex: 1, backgroundColor: ink.bg }}>{atlas(true)}</SafeAreaView>
       </Modal>
     ) : (
       atlas(false)
@@ -659,7 +660,7 @@ const s = StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   kicker: { color: theme.lime, fontWeight: '700', fontSize: 10, letterSpacing: 1.7 },
   title: { color: theme.text, fontSize: 23, fontWeight: '700', marginTop: 4 },
-  stage: { overflow: 'hidden', borderRadius: 12, backgroundColor: '#030405' },
+  stage: { overflow: 'hidden', borderRadius: 12, backgroundColor: ink.bg },
   note: { color: theme.muted, fontSize: 13, lineHeight: 19 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   button: {
@@ -670,10 +671,10 @@ const s = StyleSheet.create({
     minHeight: 44,
     justifyContent: 'center',
   },
-  active: { borderColor: '#789947', backgroundColor: '#242D1F' },
+  active: { borderColor: ink.mellow, backgroundColor: ink.silhouette },
   buttonText: { color: theme.text, fontSize: 13, fontWeight: '600' },
   search: {
-    backgroundColor: '#202827',
+    backgroundColor: ink.raised,
     color: theme.text,
     borderRadius: 10,
     padding: 12,

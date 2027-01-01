@@ -1,4 +1,8 @@
-import { useLayout, IconKey, Target, Viewport, Progress, typography } from './src/design';
+import 'react-native-gesture-handler';
+import {GestureHandlerRootView} from 'react-native-gesture-handler';
+import {useFonts} from 'expo-font';
+import {MotionProvider} from './src/LiveTrace';
+import { Skeleton, useLayout, IconKey, Target, Viewport, Progress, typography } from './src/design';
 import { StepsScreen } from './src/StepsScreen';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -44,9 +48,14 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const tabs = ['home', 'workouts', 'explore', 'steps', 'nutrition', 'profile'] as const;
 const icons = ['home', 'calendar', 'box', 'activity', 'coffee', 'user'] as const;
 export default function App() {
+  const [fonts, fontError]=useFonts({
+    BarlowExtra:require('@expo-google-fonts/barlow-condensed/800ExtraBold/BarlowCondensed_800ExtraBold.ttf'),
+    BarlowBold:require('@expo-google-fonts/barlow-condensed/700Bold/BarlowCondensed_700Bold.ttf'),
+  });
   const [viewport, measure] = useState<{ width: number; height: number } | null>(null);
+  if (!fonts && !fontError) return null;
   return (
-    <SafeAreaProvider>
+    <GestureHandlerRootView style={{flex:1}}><MotionProvider><SafeAreaProvider>
       <UpdateCheckRecorder />
       <View
         style={{ flex: 1 }}
@@ -67,7 +76,7 @@ export default function App() {
           </StepCounterProvider>
         </Viewport.Provider>
       </View>
-    </SafeAreaProvider>
+    </SafeAreaProvider></MotionProvider></GestureHandlerRootView>
   );
 }
 function Root() {
@@ -393,7 +402,7 @@ function Root() {
                   source={require('./assets/monochrome.png')}
                   style={{ width: 86, height: 86, borderRadius: 20, tintColor: c.signal }}
                 />
-                <ActivityIndicator color={c.signal} />
+                <Skeleton c={c}/><ActivityIndicator color={c.signal} />
               </View>
             ) : error ? (
               <Page>
@@ -655,7 +664,7 @@ function Achievements({ j }: { j: Journal }) {
   ] as const;
   return (
     <Page>
-      <Title>Achievements</Title>
+      <Title>Achievements</Title><Body>All-time milestones · Includes workouts outside your progress window.</Body>
       <Label>
         {awards.filter((a) => a[1]).length} OF {awards.length} EARNED
       </Label>
