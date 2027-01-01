@@ -1,3 +1,5 @@
+import {Stepper,Timer,Guide,Logged,RecordButton} from './SessionTools';
+import {LiveTrace} from './LiveTrace';
 import {ink} from './theme';
 import { Target, Progress, typography } from './design';
 import { useTranslate, useLocale } from './language';
@@ -53,6 +55,7 @@ export function Live({
     item = s.items[s.current],
     all = [...exercises, ...data.custom],
     e = all.find((v) => v.id === item?.exerciseId);
+  const [recent,mark]=useState(-1);
   const [now, clock] = useState(Date.now()),
     [reps, setReps] = useState(String(item?.reps ?? 8)),
     [weight, setWeight] = useState('0');
@@ -111,6 +114,7 @@ export function Live({
       items: replaceItem({ ...item, records }),
       restUntil: edit === null && restLength > 0 ? at + restLength * 1000 : s.restUntil,
     });
+    if(edit===null) mark(at);
     setEdit(null);
     clock(at);
   }
@@ -178,40 +182,13 @@ export function Live({
         />
         <Button title="End" icon="square" onPress={end} />
       </Row>
-      <Card>
-        <T kind="label">
-          {paused ? 'PAUSED' : 'LIVE SESSION'} / {durationText(elapsed(s, now))}
-        </T>
-        {remaining > 0 && (
-          <Row>
-            <T kind="title">{durationText(remaining)}</T>
-            <Button
-              title="End rest"
-              onPress={() => update({ ...s, restUntil: null, remainingRest: 0 })}
-            />
-          </Row>
-        )}
-        <T kind="title">{e?.name ?? 'Session review'}</T>
-        <T kind="dim">
-          {s.name} · {numberOfSets(s)} {numberOfSets(s)===1?'set':'sets'} logged
-        </T>
-      </Card>
+      <T kind="label">{s.name} · {durationText(elapsed(s,now))} · {numberOfSets(s)} {numberOfSets(s)===1?'set':'sets'} logged</T>
+      <T kind="title">{e?.name??'Session review'}</T>
       {e && item ? (
         <>
-          <View style={{ flexDirection: 'row', gap: 4 }}>
-            {s.items.map((part, i) => (
-              <View
-                key={i}
-                style={{
-                  flex: 1,
-                  height: 4,
-                  backgroundColor:
-                    i === s.current ? ink.signal : part.records.length ? ink.mellow : ink.line,
-                }}
-              />
-            ))}
-          </View>
-          <T>{e.cue}</T>
+          <LiveTrace label="Session progress" fraction={numberOfSets(s)/Math.max(1,s.items.reduce((n,i)=>n+i.sets,0))} height={16} stroke={6} ticks={Math.min(40,s.items.reduce((n,i)=>n+i.sets,0))}/>
+          <Timer key={s.current} remaining={remaining} paused={paused} seconds={restLength} sets={item.records.length} planned={item.sets}/>
+          {remaining>0&&<Button title="End rest" onPress={()=>update({...s,restUntil:null,remainingRest:0})}/>}
           <Card>
             <T kind="h">{edit === null ? 'Record a set' : tr('Edit set') + ' ' + (edit + 1)}</T>
             <T kind="dim">
@@ -225,39 +202,12 @@ export function Live({
                   .join(', ')}
               </T>
             )}
-            <Row>
-              <View style={{ flex: 1 }}>
-                <T>{e.unit === 'sec' ? 'Seconds' : 'Reps'}</T>
-                <Field
-                  value={reps}
-                  onChangeText={setReps}
-                  keyboardType="number-pad"
-                  accessibilityLabel="Recorded amount"
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <T>Load (kg)</T>
-                <Field
-                  value={weight}
-                  onChangeText={setWeight}
-                  keyboardType="decimal-pad"
-                  accessibilityLabel="Recorded weight"
-                />
-              </View>
-            </Row>
-            <Row>
-              <Button
-                title={edit === null ? 'Log set' : 'Save changes'}
-                primary
-                icon="check"
-                disabled={!valid || paused}
-                onPress={record}
-              />
-              {edit !== null && <Button title="Cancel" onPress={() => setEdit(null)} />}
-            </Row>
-            {item.records.map((r, i) => (
-              <Button
-                key={r.at + '-' + i}
+            <Stepper value={reps} change={setReps} label={tr(e.unit==='sec'?'Seconds':'Reps')}/>
+            <Stepper value={weight} change={setWeight} label={tr('Load (kg)')} load/>
+            <RecordButton editing={edit!==null} disabled={!valid||paused} save={record}/>
+            {edit!==null&&<Button title="Cancel" onPress={()=>setEdit(null)}/>}
+            {item.records.map((r,i)=>(
+              <Logged key={r.at+'-'+i} fresh={recent===r.at}><Button
                 title={
                   tr('Workout set') +
                   ' ' +
@@ -275,10 +225,10 @@ export function Live({
                   setReps(String(r.reps));
                   setWeight(String(r.kg));
                 }}
-              />
+              /></Logged>
             ))}
           </Card>
-          {hasTrainerAnimation(e.id) && <Trainer exercise={e.id} compact />}
+          <Guide><T>{e.cue}</T>{hasTrainerAnimation(e.id) && <Trainer exercise={e.id} compact />}
           <Card>
             <T kind="label">
               {tr('Exercise')} {s.current + 1} / {s.items.length}
@@ -296,7 +246,7 @@ export function Live({
                 onPress={() => speak(!spoken)}
               />
             </Row>
-          </Card>
+          </Card></Guide>
           <Card>
             <T kind="label">REST TIMER</T>
             <T kind="h">{remaining > 0 ? durationText(remaining) : 'Ready when you are'}</T>
@@ -319,7 +269,6 @@ export function Live({
           </Card>
           <Row>
             <Button
-              primary
               icon="arrow-right"
               title={s.current + 1 < s.items.length ? 'Next exercise' : 'Review session'}
               onPress={() => next(false)}
