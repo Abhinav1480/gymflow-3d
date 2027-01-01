@@ -41,7 +41,24 @@ export function LiveTrace({label,fraction,height,width,ring=false,ticks=0,color=
  const opacity=useDerivedValue(()=>p.value>0?1:0);
  const unit=(ring?Math.PI*2*r:Math.max(w-2*pad,1))/Math.max(ticks,1);
  const dash=ticks?<DashPathEffect intervals={[unit*.68,unit*.32]}/>:null;
- const line={path,style:'stroke' as const,strokeWidth:stroke,strokeCap:ticks?'butt' as const:'round' as const};
+ // Resample both chart windows to the same number of coordinates before morphing.
+ const coords=useMemo(()=>{
+  if(!points)return [];
+  return Array.from({length:175},(_,i)=>{
+   const x=i*(points.length-1)/174,j=Math.floor(x),a=points[j],b=points[j+1]??a;
+   return [a[0]+(b[0]-a[0])*(x-j),a[1]+(b[1]-a[1])*(x-j)];
+  }).flat()
+ },[points]);
+ const shape=useSharedValue(coords);
+ useEffect(()=>{if(coords.length)shape.value=off?coords:withTiming(coords,{duration:motion.draw,easing:dataEase})},[coords,off,shape]);
+ const morph=useDerivedValue(()=>{
+   const xy=shape.value;
+   if(!xy.length)return 'M 0 0';
+   let d='M '+xy[0]+' '+xy[1];
+   for(let i=2;i<xy.length;i+=2)d+=' L '+xy[i]+' '+xy[i+1];
+   return d;
+ });
+ const line={path:points?morph:path,style:'stroke' as const,strokeWidth:stroke,strokeCap:ticks?'butt' as const:'round' as const};
  return <View pointerEvents="none" onLayout={e=>{if(!width)resize(e.nativeEvent.layout.width)}} style={{height,width:width??'100%'}} accessible accessibilityRole="progressbar" accessibilityLabel={label} accessibilityValue={{min:0,max:100,now:Math.round(target*100),text:description}}>
  {w>0&&<Canvas style={{width:w,height}}>
  {!points&&<Path {...line} color={track}>{dash}</Path>}

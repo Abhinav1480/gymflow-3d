@@ -155,7 +155,7 @@ function Workspace({
     return (
       <Page>
         {nav}
-        <Button title="‹ Back to library" onPress={() => setDetail(null)} />
+        <View style={{alignSelf:"flex-start"}}><Button title="Library" icon="arrow-left" onPress={() => setDetail(null)} /></View>
         <T kind="label">{detail.muscle.toUpperCase()}</T>
         <T kind="title">{detail.name}</T>
         <T kind="dim">

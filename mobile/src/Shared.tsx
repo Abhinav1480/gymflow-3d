@@ -23,7 +23,7 @@ const NumberField=Animated.createAnimatedComponent(TextInput);
 export function Count({value,suffix='',style}:{value:number;suffix?:string;style?:TextStyle}){
  const quiet=useMotionOff(), c=usePalette(), n=useSharedValue(0);
  useEffect(()=>{ n.value=quiet?value:withTiming(value,{duration:motion.draw,easing:dataEase});return ()=>cancelAnimation(n)},[quiet,n,value]);
- const animatedProps=useAnimatedProps(()=>({text:Math.round(n.value)+suffix, defaultValue:Math.round(n.value)+suffix}));
+ const animatedProps=useAnimatedProps(()=>({text:Math.round(n.value*10)/10+suffix, defaultValue:Math.round(n.value*10)/10+suffix}));
  return <NumberField accessibilityLabel={String(value)+suffix} pointerEvents="none" editable={false} underlineColorAndroid="transparent" animatedProps={animatedProps} style={[typography.metric,{color:c.ink,padding:0},style]}/>
 }
 

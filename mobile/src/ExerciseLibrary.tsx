@@ -3,7 +3,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { aliasesFor, detailedRegions, matchesMuscle } from './catalogDetails';
 import { useTranslate } from './language';
 import React, { useState } from 'react';
-import { FlatList, Pressable, View } from 'react-native';
+import { ScrollView,FlatList, Pressable, View } from 'react-native';
 import Trainer, { hasTrainerAnimation } from './Trainer';
 import { Button, Card, Field, Row, T, useColors } from './trainingUi';
 import { exercises } from './trainingModel';
@@ -54,28 +54,20 @@ export function Library({
   );
   const colors = useColors(),
     c = colors;
+  const {compact}=useLayout();
+  const tools=(<View style={{gap:8,padding:12,backgroundColor:c.bg}}>
+      {!compact&&header}
+      {!compact&&<T kind="title">{choosing?'Choose an exercise':'Exercise library'}</T>}
+      <Field value={q} onChangeText={search} placeholder="Search exercises" />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}><Row>
+       {compact&&header}<Button title="Filters" active={filters} onPress={()=>show(!filters)}/>
+       <Button title="3D" active={only3d} onPress={()=>set3d(!only3d)}/>
+       <Button title="Favorites" active={saved} onPress={()=>setSaved(!saved)}/>
+       {!choosing&&<Button title="Compare" active={compare} onPress={()=>{setCompare(!compare);setPair([]);showPreview('')}}/>}
+      </Row></ScrollView>
+  </View>);
   const filtersAndTitle = (
     <View style={{ gap: 14 }}>
-      {header}
-      <T kind="label">MOVEMENT INDEX</T>
-      <T kind="title">{choosing ? 'Choose an exercise' : 'Exercise library'}</T>
-      <Field value={q} onChangeText={search} placeholder="Search exercises" />
-      <Row>
-        <Button title="Filters" active={filters} onPress={() => show(!filters)} />
-        <Button title="3D" active={only3d} onPress={() => set3d(!only3d)} />
-        <Button title="Favorites" active={saved} onPress={() => setSaved(!saved)} />
-        {!choosing && (
-          <Button
-            title="Compare"
-            active={compare}
-            onPress={() => {
-              setCompare(!compare);
-              setPair([]);
-              showPreview('');
-            }}
-          />
-        )}
-      </Row>
       {compare && (
         <Card>
           <T kind="h">Compare two movements</T>
@@ -173,7 +165,7 @@ export function Library({
     </View>
   );
   return (
-    <FlatList
+    <View style={{flex:1}}>{tools}<FlatList
       data={visible}
       keyExtractor={(e) => e.id}
       style={{ flex: 1, backgroundColor: colors.bg }}
@@ -225,28 +217,7 @@ export function Library({
               borderColor: pair.some((v) => v.id === e.id) ? c.signal : c.line,
             }}
           >
-            <View
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: 20,
-                backgroundColor: c.chip,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Feather
-                name={
-                  pair.some((v) => v.id === e.id)
-                    ? 'check'
-                    : hasTrainerAnimation(e.id)
-                      ? 'box'
-                      : 'activity'
-                }
-                size={18}
-                color={c.accent}
-              />
-            </View>
+            <MuscleMark name={e.muscle} checked={pair.some(v=>v.id===e.id)}/>
             <View style={{ flex: 1, gap: 3 }}>
               <T kind="label">
                 {e.muscle.toUpperCase()}
@@ -261,7 +232,7 @@ export function Library({
           </View>
         </Target>
       )}
-    />
+    /></View>
   );
 }
 function CustomForm({ onSave }: { onSave: (e: Exercise) => void }) {
@@ -305,4 +276,18 @@ function CustomForm({ onSave }: { onSave: (e: Exercise) => void }) {
       />
     </Card>
   );
+}
+
+export function MuscleMark({name,checked=false}:{name:string;checked?:boolean}){
+ const c=useColors();
+ const region=/calf|calves/i.test(name)?'calves':/glute|quad|hamstring|leg|adductor/i.test(name)?'legs':/shoulder|trap/i.test(name)?'shoulders':/bicep|tricep|arm/i.test(name)?'arms':/core|ab|oblique/i.test(name)?'core':'chest';
+ const mark=(x:number,y:number,w:number,h:number,part:string,rotate=0)=><View style={{position:'absolute',left:x,top:y,width:w,height:h,borderRadius:6,backgroundColor:region===part?c.signal:c.chart,transform:[{rotate:rotate+'deg'}]}}/>;
+ return <View style={{width:46,height:58,backgroundColor:c.bg,borderRadius:12}}>
+ {mark(19,3,8,9,'head')}{mark(17,21,12,10,'core')}
+ {[0,1].map(i=><React.Fragment key={i}>
+ {mark(14+9*i,13,9,9,'chest')}{mark(9+21*i,12,7,8,'shoulders')}
+ {mark(7+27*i,19,5,16,'arms',i? -16:16)}
+ {mark(15+9*i,30,7,14,'legs')}{mark(15+10*i,44,5,11,'calves')}
+ </React.Fragment>)}
+ {checked&&<Feather name="check" color={c.signal} size={22}/>}</View>
 }

@@ -1,3 +1,8 @@
+import {Segments,Empty} from './Shared';
+import {useMotionOff} from './LiveTrace';
+import * as Haptics from 'expo-haptics';
+import {Gesture,GestureDetector} from 'react-native-gesture-handler';
+import {runOnJS,useSharedValue} from 'react-native-reanimated';
 import {Stepper,Timer,Guide,Logged,RecordButton} from './SessionTools';
 import {LiveTrace} from './LiveTrace';
 import {ink} from './theme';
@@ -260,12 +265,7 @@ export function Live({
                 />
               ))}
             </Row>
-            {remaining > 0 && (
-              <Button
-                title="End rest"
-                onPress={() => update({ ...s, restUntil: null, remainingRest: 0 })}
-              />
-            )}
+
           </Card>
           <Row>
             <Button
@@ -311,7 +311,7 @@ export function Live({
           placeholder="How did this session feel?"
         />
       </Card>
-      <Button primary icon="check-circle" title="Finish & save" onPress={end} />
+      <Button primary={!item} icon="check-circle" title="Finish & save" onPress={end} />
     </Page>
   );
 }
@@ -401,20 +401,7 @@ export function Insights({ data }: { data: TrainingData }) {
     <Page>
       <T kind="label">TRAINING INSIGHTS</T>
       <T kind="title">Your progress</T>
-      <Row>
-        {[7, 30].map((n) => (
-          <Button
-            title={n + ' days'}
-            key={n}
-            active={period === n}
-            onPress={() => {
-              setPeriod(n);
-              select(null);
-              setMovement('');
-            }}
-          />
-        ))}
-      </Row>
+      <Segments labels={['7 days','30 days']} index={period===7?0:1} choose={i=>{setPeriod(i?30:7);select(null);setMovement('')}}/>
       <Card>
         <T kind="label">LAST {period} DAYS</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
@@ -435,7 +422,7 @@ export function Insights({ data }: { data: TrainingData }) {
           value={grouped.filter((g) => g.length).length}
           max={period}
         />
-        {!entries.length && <T kind="dim">Finish a session to see your training history here.</T>}
+        {!entries.length && <Empty title="No sessions in this window" hint="Finish a workout to add it to your history."/>}
       </Card>
       <Card>
         <T kind="h">Workout duration</T>
@@ -465,13 +452,12 @@ export function Insights({ data }: { data: TrainingData }) {
               style={{
                 alignItems: 'center',
                 padding: 5,
-                minWidth: 44,
-                minHeight: 44,
+                minWidth: 48,minHeight: 48,
                 justifyContent: 'center',
                 borderWidth: 1,
                 borderColor: selected === d ? c.accent : c.line,
                 borderRadius: 8,
-                backgroundColor: grouped[i].length ? c.chip : c.bg,
+                backgroundColor: grouped[i].length ? c.signal+(minutes[i]>45?'60':minutes[i]>20?'45':'28') : c.bg,
               }}
             >
               <T>{Number(d.slice(-2))}</T>
@@ -579,73 +565,20 @@ function Trend({
     height = 108,
     pad = 10,
     dx = Math.max(0, width - 2 * pad) / Math.max(1, minutes.length - 1);
-  const y = (n: number) => height - pad - ((height - 2 * pad) * n) / max;
-  return (
-    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height }}>
-      {[0, 0.5, 1].map((n) => (
-        <View
-          key={n}
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            height: 1,
-            backgroundColor: c.line,
-            top: y(max * n),
-          }}
-        />
-      ))}
-      {minutes.map((m, i) => {
-        const x = pad + i * dx,
-          top = y(m),
-          dy = i ? top - y(minutes[i - 1]) : 0,
-          len = Math.hypot(dx, dy);
-        return (
-          <React.Fragment key={days[i]}>
-            {i > 0 && (
-              <View
-                pointerEvents="none"
-                style={{
-                  position: 'absolute',
-                  left: x - dx / 2 - len / 2,
-                  top: top - dy / 2,
-                  width: len,
-                  height: 2,
-                  backgroundColor: c.accent,
-                  transform: [{ rotate: Math.atan2(dy, dx) + 'rad' }],
-                }}
-              />
-            )}
-            <View
-              pointerEvents="none"
-              style={{
-                position: 'absolute',
-                left: x - 5,
-                top: top - 5,
-                width: 10,
-                height: 10,
-                borderRadius: 5,
-                borderColor: selected === days[i] ? c.focus : c.panel,
-                borderWidth: 2,
-                backgroundColor: m || selected === days[i] ? c.signal : c.chart,
-              }}
-            />
-          </React.Fragment>
-        );
-      })}
-      <View style={{ position: 'absolute', inset: 0, flexDirection: 'row' }}>
-        {minutes.map((m, i) => (
-          <Pressable
-            key={days[i]}
-            accessibilityRole="button"
-            accessibilityState={{ selected: selected === days[i] }}
-            accessibilityLabel={days[i] + ', ' + m + ' minutes'}
-            style={{ flex: 1 }}
-            onPress={() => onSelect(days[i])}
-          />
-        ))}
-      </View>
-    </View>
-  );
+  const points=React.useMemo(()=>minutes.map((m,i)=>[pad+i*dx,height-pad-(height-2*pad)*m/max]),[width,minutes.join(',')]);
+  const quiet=useMotionOff(),current=useSharedValue(-1),index=days.indexOf(selected??'');
+  const change=(i:number)=>{onSelect(days[i]);if(!quiet)void Haptics.selectionAsync().catch(()=>{})};
+  const length=days.length;
+  const scrub=Gesture.Pan().activeOffsetX([-5,5]).failOffsetY([-10,10]).onUpdate(e=>{
+    const i=Math.max(0,Math.min(length-1,Math.round((e.x-pad)/Math.max(1,dx))));
+    if(i!==current.value){current.value=i;runOnJS(change)(i)}
+  }).onFinalize(()=>{current.value=-1});
+  const tap=Gesture.Tap().onEnd(e=>{runOnJS(change)(Math.max(0,Math.min(length-1,Math.round((e.x-pad)/Math.max(1,dx)))))});
+  return <GestureDetector gesture={Gesture.Race(scrub,tap)}><View collapsable={false} onLayout={e=>setWidth(e.nativeEvent.layout.width)} style={{height:height+36}}
+   accessible accessibilityRole="adjustable" accessibilityLabel="Minutes trained each day" accessibilityValue={{text:index<0?'Select a date':days[index]+', '+minutes[index]+' minutes'}}
+   accessibilityActions={[{name:'increment'},{name:'decrement'}]} onAccessibilityAction={e=>change(Math.min(length-1,Math.max(0,index+(e.nativeEvent.actionName==='increment'?1:-1))))}>
+   {width>1&&<View style={{marginTop:32}}><LiveTrace label="Training duration" description={minutes.join(', ')+' minutes'} points={points} width={width} height={height} color={minutes.some(Boolean)?c.signal:c.line} fraction={1}/></View>}
+   {index>=0&&<><View style={{position:'absolute',top:32,height,width:1,backgroundColor:c.muted,left:pad+dx*index}}/>
+    <View style={{position:'absolute',left:Math.max(0,Math.min(width-94,pad+index*dx-47)),backgroundColor:c.chip,padding:6,borderRadius:12,width:94}}><T style={{textAlign:'center'}}>{minutes[index]} min</T></View></>}
+   </View></GestureDetector>
 }
