@@ -1,4 +1,4 @@
-import {ink} from './theme';
+import { ink } from './theme';
 import { useViewport, useReducedMotion, Target, dark } from './design';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
@@ -7,6 +7,7 @@ import { useLocale, useTranslate } from './language';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   Modal,
   ScrollView,
   StyleSheet,
@@ -169,14 +170,21 @@ function TrainerPanel({ exercise, compact = false, explorer = false, onMuscleSel
   );
   const source = useMemo(
     () => ({
-      html: body ? (require('./trainer/explorer') as typeof import('./trainer/explorer')).explorerPage(config,
-        Object.fromEntries(['Front','Side','Back','Muscle explorer','Explore exercises',...muscles].map(m=>[m,tr(m)]))) :
-        '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/><style>*{margin:0}html,body,canvas{width:100%;height:100%;overflow:hidden;background:#030405}canvas{display:block;touch-action:none}</style></head><body><canvas aria-label="Articulated 3D human"></canvas><script>try{const cfg=' +
-        JSON.stringify(config) +
-        ';' +
-        (require('./trainer/stage') as typeof import('./trainer/stage')).stage +
-        controls +
-        '}catch(e){window.ReactNativeWebView.postMessage(JSON.stringify({type:"error",value:"3D rendering is unavailable on this device."}))}</script></body></html>',
+      html: body
+        ? (require('./trainer/explorer') as typeof import('./trainer/explorer')).explorerPage(
+            config,
+            Object.fromEntries(
+              ['Front', 'Side', 'Back', 'Muscle explorer', 'Explore exercises', ...muscles].map(
+                (m) => [m, tr(m)],
+              ),
+            ),
+          )
+        : '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/><style>*{margin:0}html,body,canvas{width:100%;height:100%;overflow:hidden;background:#030405}canvas{display:block;touch-action:none}</style></head><body><canvas aria-label="Articulated 3D human"></canvas><script>try{const cfg=' +
+          JSON.stringify(config) +
+          ';' +
+          (require('./trainer/stage') as typeof import('./trainer/stage')).stage +
+          controls +
+          '}catch(e){window.ReactNativeWebView.postMessage(JSON.stringify({type:"error",value:"3D rendering is unavailable on this device."}))}</script></body></html>',
     }),
     [body, locale],
   );
@@ -188,6 +196,12 @@ function TrainerPanel({ exercise, compact = false, explorer = false, onMuscleSel
         JSON.stringify(value) +
         ');true;',
     );
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) =>
+      command('suspend', state !== 'active'),
+    );
+    return () => sub.remove();
+  }, []);
   useEffect(() => {
     command('reduced', reduced);
   }, [reduced]);
@@ -211,7 +225,14 @@ function TrainerPanel({ exercise, compact = false, explorer = false, onMuscleSel
     setOverlay(true);
     if (!fromTap) command('select', name);
     if (!body) command('focus', name);
-    else if (!fromTap) camera(['Triceps','Hamstrings','Traps','Lats','Lower back','Calves','Glutes'].includes(name)?'rear':'front');
+    else if (!fromTap) {
+      camera(
+        ['Triceps', 'Hamstrings', 'Traps', 'Lats', 'Lower back', 'Calves', 'Glutes'].includes(name)
+          ? 'rear'
+          : 'front',
+      );
+      command('inspect', name);
+    }
   };
   const receive = (e: WebViewMessageEvent) => {
     let m: { type: string; value: unknown };
@@ -232,10 +253,12 @@ function TrainerPanel({ exercise, compact = false, explorer = false, onMuscleSel
       setPhase(m.value);
     }
     if (m.type === 'playing') setPlaying(Boolean(m.value));
-    if (m.type === 'muscle' && muscles.includes(String(m.value))) selectMuscle(String(m.value),true);
+    if (m.type === 'muscle' && muscles.includes(String(m.value)))
+      selectMuscle(String(m.value), true);
     if (m.type === 'error') setError(String(m.value));
     if (m.type === 'ready') {
       setPending(false);
+      command('suspend', AppState.currentState !== 'active');
       command('reduced', reduced);
       command('scene', config);
       command('panMode', panMode);
@@ -244,7 +267,7 @@ function TrainerPanel({ exercise, compact = false, explorer = false, onMuscleSel
       command('loop', loop);
       if (muscle) command('select', muscle);
       command('overlay', overlay);
-      if (body) command('full',fullscreen);
+      if (body) command('full', fullscreen);
       if (body && angle && angle !== 'front') command('camera', angle);
       command('play', playing);
     }
@@ -252,7 +275,7 @@ function TrainerPanel({ exercise, compact = false, explorer = false, onMuscleSel
   const change = (id: string, map: boolean) => {
     view('front');
     setChosen(id);
-    if(map!==body)setPending(true);
+    if (map !== body) setPending(true);
     setBody(map);
     setPlaying(!map);
     setOverlay(true);
@@ -296,7 +319,7 @@ function TrainerPanel({ exercise, compact = false, explorer = false, onMuscleSel
         </View>
       ) : (
         <WebView
-          key={String(body)+rev}
+          key={String(body) + rev}
           ref={web}
           source={source}
           style={{ backgroundColor: ink.bg, flex: 1 }}
@@ -360,12 +383,23 @@ function TrainerPanel({ exercise, compact = false, explorer = false, onMuscleSel
                 contentContainerStyle={{ padding: 22, gap: 10 }}
               >
                 <Text style={s.title}>Muscle index</Text>
-                <Button text="Reset camera" onPress={() => {camera('reset');indexTo(false)}} />
-                <Button text={overlay ? 'Hide highlights' : 'Show highlights'} onPress={()=>{
-                  command('overlay',!overlay);setOverlay(!overlay);indexTo(false);
-                }} />
+                <Button
+                  text="Reset camera"
+                  onPress={() => {
+                    camera('reset');
+                    indexTo(false);
+                  }}
+                />
+                <Button
+                  text={overlay ? 'Hide highlights' : 'Show highlights'}
+                  onPress={() => {
+                    command('overlay', !overlay);
+                    setOverlay(!overlay);
+                    indexTo(false);
+                  }}
+                />
                 {muscles.map((m) => (
-                  <Button key={m} text={m} active={m===muscle} onPress={() => selectMuscle(m)} />
+                  <Button key={m} text={m} active={m === muscle} onPress={() => selectMuscle(m)} />
                 ))}
               </ScrollView>
             </View>

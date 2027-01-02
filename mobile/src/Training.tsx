@@ -1,4 +1,5 @@
-import {Segments} from './Shared';
+import { SharedTitle } from './SharedTitle';
+import { Segments } from './Shared';
 import { IconKey, Target } from './design';
 import { useTrainingPalette } from './trainingUi';
 import { useTranslate, useLocale } from './language';
@@ -15,7 +16,8 @@ import {
   presetRoutines,
   restDay,
   startSession,
-  todayPlan, todayState,
+  todayPlan,
+  todayState,
   weekdays,
 } from './trainingModel';
 import type { Exercise, TrainingData, TrainingProfile, Routine } from './trainingModel';
@@ -23,7 +25,10 @@ import { Library } from './ExerciseLibrary';
 import { Live, Insights, Coach } from './trainingSessions';
 
 export type TrainingProps = {
-  openSession?:()=>void; explore?:()=>void; exitSession?:()=>void; initialOffset?: number;
+  openSession?: () => void;
+  explore?: () => void;
+  exitSession?: () => void;
+  initialOffset?: number;
   data: TrainingData;
   onChange: (data: TrainingData) => void;
   view?: 'workouts' | 'assistant' | 'analytics' | 'session';
@@ -43,7 +48,10 @@ export default function Training(props: TrainingProps) {
   );
 }
 function Workspace({
-  explore,openSession,exitSession,initialOffset = 0,
+  explore,
+  openSession,
+  exitSession,
+  initialOffset = 0,
   data,
   onChange,
   view,
@@ -58,7 +66,7 @@ function Workspace({
   const [section, tab] = useState<'plan' | 'library' | 'session'>(
     view === 'session' ? 'session' : muscle ? 'library' : 'plan',
   );
-  const live=()=>openSession?openSession():tab('session');
+  const live = () => (openSession ? openSession() : tab('session'));
   const [offset, setOffset] = useState(initialOffset),
     [weekly, setWeekly] = useState<boolean>(!initialOffset && !data.exceptions[dateKey()]),
     [edit, setEdit] = useState<number | null>(null);
@@ -125,8 +133,8 @@ function Workspace({
           setPick(null);
         }}
       />
-      {explore&&<Button title="3D" icon="box" onPress={explore}/>}
-      {!openSession&&data.active && (
+      {explore && <Button title="3D" icon="box" onPress={explore} />}
+      {!openSession && data.active && (
         <Button
           title="Live session"
           icon="play"
@@ -148,16 +156,20 @@ function Workspace({
         onChange={onChange}
         profile={profile}
         notifications={notifications}
-        onExit={exitSession??(()=>tab('plan'))}
+        onExit={exitSession ?? (() => tab('plan'))}
       />
     );
   if (detail)
     return (
       <Page>
         {nav}
-        <View style={{alignSelf:"flex-start"}}><Button title="Library" icon="arrow-left" onPress={() => setDetail(null)} /></View>
+        <View style={{ alignSelf: 'flex-start' }}>
+          <Button title="Library" icon="arrow-left" onPress={() => setDetail(null)} />
+        </View>
         <T kind="label">{detail.muscle.toUpperCase()}</T>
-        <T kind="title">{detail.name}</T>
+        <SharedTitle id={'exercise-' + detail.id}>
+          <T kind="title">{detail.name}</T>
+        </SharedTitle>
         <T kind="dim">
           {detail.difficulty} · {detail.equipment.map((v) => tr(v)).join(' + ') || 'Bodyweight'}
         </T>
@@ -273,15 +285,29 @@ function Workspace({
           );
         })}
       </View>
-      <Segments labels={['Weekly template','This date']} index={weekly?0:1} choose={i=>{setWeekly(i===0);setEdit(null)}}/>
-      {offset===0 && today.active && <Card><T kind="label">IN PROGRESS</T><T kind="h">{today.workout.name}</T><Button primary title="Resume session" onPress={live}/></Card>}
+      <Segments
+        labels={['Weekly template', 'This date']}
+        index={weekly ? 0 : 1}
+        choose={(i) => {
+          setWeekly(i === 0);
+          setEdit(null);
+        }}
+      />
+      {offset === 0 && today.active && (
+        <Card>
+          <T kind="label">IN PROGRESS</T>
+          <T kind="h">{today.workout.name}</T>
+          <Button primary title="Resume session" onPress={live} />
+        </Card>
+      )}
       {weekly && data.exceptions[key] && (
         <T kind="dim">This date has a separate plan. Choose “This date” to see it.</T>
       )}
       <Card>
         <T kind="label">{date.toLocaleDateString(locale, { weekday: 'long' }).toUpperCase()}</T>
         <T kind="h" style={{ fontSize: 24 }}>
-          {offset===0 && today.active ? 'Scheduled · ' : ''}{routine.name}
+          {offset === 0 && today.active ? 'Scheduled · ' : ''}
+          {routine.name}
         </T>
         <T kind="dim">
           {routine.items.length
@@ -295,7 +321,7 @@ function Workspace({
             : 'Keep this day open for recovery or build a routine.'}
         </T>
         <Row>
-          {!(offset===0 && today.active) && (routine.items.length > 0 || data.active) && (
+          {!(offset === 0 && today.active) && (routine.items.length > 0 || data.active) && (
             <Button
               primary
               icon="play"

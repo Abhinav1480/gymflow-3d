@@ -27,6 +27,19 @@ subprojects { child ->
       'child.name in ["expo-sqlite", "expo-modules-core"]',
       'child.name in ["expo-sqlite", "expo-modules-core", "react-native-reanimated", "shopify_react-native-skia"]'
     );
+    // Bound parallel C++ jobs on Windows. Ninja otherwise launches one heavy
+    // compiler per logical core alongside Metro, Gradle and the Kotlin daemon.
+    if (!mod.modResults.contents.includes('CMAKE_JOB_POOL_COMPILE')) {
+      mod.modResults.contents = mod.modResults.contents.replace(
+        '// Windows short names can make clang++ select the C linker driver.',
+        `if (child.name in ["react-native-reanimated", "shopify_react-native-skia"]) {
+          android.defaultConfig.externalNativeBuild.cmake.arguments.addAll([
+            "-DCMAKE_JOB_POOLS=compile=2", "-DCMAKE_JOB_POOL_COMPILE=compile"
+          ])
+        }
+        // Windows short names can make clang++ select the C linker driver.`
+      );
+    }
     return mod;
   });
 }

@@ -1,7 +1,7 @@
-import {LiveTrace,useMotionOff} from '../LiveTrace';
-import {Count} from '../Shared';
-import Motion,{SlideInDown} from 'react-native-reanimated';
-import {ink} from '../theme';
+import { LiveTrace, useMotionOff } from '../LiveTrace';
+import { Count } from '../Shared';
+import Motion, { SlideInDown } from 'react-native-reanimated';
+import { ink } from '../theme';
 import { useReducedMotion, dark, useViewport } from '../design';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -97,16 +97,18 @@ function Session({
   const lock = useRef(false),
     live = useRef(true),
     line = useRef(new Animated.Value(0)).current;
-  const quiet=useMotionOff();
+  const quiet = useMotionOff();
   const source = useMemo(
     () => ({ html: mode === 'barcode' ? '' : imagePage(mode === 'label') }),
     [mode],
   );
   useEffect(() => {
     live.current = true;
-    return ()=>{live.current=false};
-  },[]);
-  useEffect(()=>{
+    return () => {
+      live.current = false;
+    };
+  }, []);
+  useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence(
         [1, 0].map((toValue) =>
@@ -123,7 +125,7 @@ function Session({
     return () => {
       loop.stop();
     };
-  }, [reduced,busy,quiet]);
+  }, [reduced, busy, quiet]);
   useEffect(() => {
     if (!busy) return;
     const timer = setTimeout(() => {
@@ -276,162 +278,182 @@ function Session({
   );
   if (matches || draft || error)
     return (
-      <Motion.View style={{flex:1}} entering={quiet?undefined:SlideInDown.duration(265)}><Page>
-        {actions}
-        {thumb ? (
-          <Image source={{ uri: thumb }} resizeMode="contain" style={{ height: 170 }} />
-        ) : null}
-        {!!error && <T>{error}</T>}
-        {matches && (
-          <Card>
-            {picked.map(food=><View key={food.id}><T>{food.name} · per 100 {food.unit??'g'}</T><Row>{(['protein','fiber','carbs','fat'] as const).map(k=>food.per100[k]!=null?<Count key={k} style={{fontSize:18}} value={food.per100[k]!} suffix={'g '+k}/>:null)}</Row></View>)}
-            <T kind="h">{matches.length ? 'Check each food' : 'No exact food match'}</T>
-            <T kind="dim">{raw || 'No reliable visual category. Choose the items below.'}</T>
-            <T>
-              Select foods you recognize. For a specific brand, scan its barcode or printed label.
-            </T>
-            <Field placeholder="Search foods and recipes" value={query} onChangeText={type} />
-            {!query && (
-              <>
-                <T kind="dim">Add by hand</T>
-                <Row>
-                  {Object.entries({
-                    '168935': 'Rice',
-                    '172421': 'Dal',
-                    '171844': 'Roti',
-                    '171284': 'Curd',
-                    '171477': 'Chicken',
-                    '173424': 'Egg',
-                    idli: 'Idli',
-                    dosa: 'Dosa',
-                    sambar: 'Sambar',
-                  }).map(([id, title]) => {
-                    const food = foods.find((f) => f.id === id);
-                    return food ? (
-                      <Button
-                        key={id}
-                        title={title}
-                        active={picked.some((p) => p.id === id)}
-                        onPress={() => toggle(food)}
-                      />
-                    ) : null;
-                  })}
-                </Row>
-              </>
-            )}
-            {Array.from(
-              new Map(
-                [
-                  ...picked,
-                  ...matches,
-                  ...foods
-                    .filter((f) => query && f.name.toLowerCase().includes(query.toLowerCase()))
-                    .slice(0, 12),
-                ].map((f) => [f.id, f]),
-              ).values(),
-            ).map((f) => {
-              const active = picked.some((p) => p.id === f.id);
-              return (
-                <View key={f.id}>
-                  <Button
-                    active={active}
-                    title={(active ? '✓ ' : '') + f.name}
-                    onPress={() => toggle(f)}
-                  />
-                  {!!f.scanNote && <T kind="dim">{f.scanNote}</T>}
+      <Motion.View style={{ flex: 1 }} entering={quiet ? undefined : SlideInDown.duration(265)}>
+        <Page>
+          {actions}
+          {thumb ? (
+            <Image source={{ uri: thumb }} resizeMode="contain" style={{ height: 170 }} />
+          ) : null}
+          {!!error && <T>{error}</T>}
+          {matches && (
+            <Card>
+              {picked.map((food) => (
+                <View key={food.id}>
+                  <T>
+                    {food.name} · per 100 {food.unit ?? 'g'}
+                  </T>
+                  <Row>
+                    {(['protein', 'fiber', 'carbs', 'fat'] as const).map((k) =>
+                      food.per100[k] != null ? (
+                        <Count
+                          key={k}
+                          style={{ fontSize: 18 }}
+                          value={food.per100[k]!}
+                          suffix={'g ' + k}
+                        />
+                      ) : null,
+                    )}
+                  </Row>
                 </View>
-              );
-            })}
-            <Button
-              primary
-              disabled={!picked.length}
-              title={'Review portions · ' + picked.length}
-              onPress={() => choose(picked)}
-            />
-          </Card>
-        )}
-        {draft && (
-          <Card>
-            <T kind="h">Check the label</T>
-            <T>{raw}</T>
-            <Field
-              placeholder="Product and brand"
-              value={draft.name}
-              onChangeText={(name) => edit({ ...draft, name })}
-            />
-            <T>{draft.basis ? 'Reference column' : 'Choose one column and enter its values'}</T>
-            <Row>
-              {['100 g', 'Serving'].map((basis) => (
-                <Button
-                  key={basis}
-                  title={'Per ' + basis}
-                  active={draft.basis === basis}
-                  onPress={() =>
-                    edit({
-                      ...draft,
-                      basis,
-                      values: basis === draft.basis ? draft.values : {},
-                    })
-                  }
-                />
               ))}
-            </Row>
-            <Field
-              placeholder="Serving weight (g)"
-              value={draft.serving}
-              keyboardType="decimal-pad"
-              onChangeText={(serving) => edit({ ...draft, serving })}
-            />
-            {keys.map((k) => (
-              <View key={k}>
-                <T>
-                  {fields[k]} ({k === 'sodium' ? 'mg' : 'g'})
-                </T>
-                <Field
-                  keyboardType="decimal-pad"
-                  placeholder="Unknown"
-                  value={draft.values[k] ?? ''}
-                  onChangeText={(v) => edit({ ...draft, values: { ...draft.values, [k]: v } })}
-                />
-              </View>
-            ))}
-            <Field
-              placeholder="Ingredients"
-              multiline
-              value={draft.ingredients}
-              onChangeText={(ingredients) => edit({ ...draft, ingredients })}
-            />
-            <Field
-              placeholder="Declared allergens"
-              multiline
-              value={draft.allergens}
-              onChangeText={(allergens) => edit({ ...draft, allergens })}
-            />
-            <T>Check allergens on the original package. Scans may miss warnings.</T>
-            {!!error && <T>{error}</T>}
-            <Button
-              primary
-              title="Review portion"
-              onPress={() => {
-                try {
-                  choose([
-                    {
-                      ...labelFood(draft, 'label-' + randomUUID()),
-                      scanNote: 'English label · ' + raw.split(' · ')[0],
-                    },
-                  ]);
-                } catch (e) {
-                  problem(e);
-                }
-              }}
-            />
-          </Card>
-        )}
-        <Row>
-          <Button title="Scan barcode" onPress={() => reset('barcode')} />
-          <Button title="Scan label" onPress={() => reset('label')} />
-        </Row>
-      </Page></Motion.View>
+              <T kind="h">{matches.length ? 'Check each food' : 'No exact food match'}</T>
+              <T kind="dim">{raw || 'No reliable visual category. Choose the items below.'}</T>
+              <T>
+                Select foods you recognize. For a specific brand, scan its barcode or printed label.
+              </T>
+              <Field placeholder="Search foods and recipes" value={query} onChangeText={type} />
+              {!query && (
+                <>
+                  <T kind="dim">Add by hand</T>
+                  <Row>
+                    {Object.entries({
+                      '168935': 'Rice',
+                      '172421': 'Dal',
+                      '171844': 'Roti',
+                      '171284': 'Curd',
+                      '171477': 'Chicken',
+                      '173424': 'Egg',
+                      idli: 'Idli',
+                      dosa: 'Dosa',
+                      sambar: 'Sambar',
+                    }).map(([id, title]) => {
+                      const food = foods.find((f) => f.id === id);
+                      return food ? (
+                        <Button
+                          key={id}
+                          title={title}
+                          active={picked.some((p) => p.id === id)}
+                          onPress={() => toggle(food)}
+                        />
+                      ) : null;
+                    })}
+                  </Row>
+                </>
+              )}
+              {Array.from(
+                new Map(
+                  [
+                    ...picked,
+                    ...matches,
+                    ...foods
+                      .filter((f) => query && f.name.toLowerCase().includes(query.toLowerCase()))
+                      .slice(0, 12),
+                  ].map((f) => [f.id, f]),
+                ).values(),
+              ).map((f) => {
+                const active = picked.some((p) => p.id === f.id);
+                return (
+                  <View key={f.id}>
+                    <Button
+                      active={active}
+                      title={(active ? '✓ ' : '') + f.name}
+                      onPress={() => toggle(f)}
+                    />
+                    {!!f.scanNote && <T kind="dim">{f.scanNote}</T>}
+                  </View>
+                );
+              })}
+              <Button
+                primary
+                disabled={!picked.length}
+                title={'Review portions · ' + picked.length}
+                onPress={() => choose(picked)}
+              />
+            </Card>
+          )}
+          {draft && (
+            <Card>
+              <T kind="h">Check the label</T>
+              <T>{raw}</T>
+              <Field
+                placeholder="Product and brand"
+                value={draft.name}
+                onChangeText={(name) => edit({ ...draft, name })}
+              />
+              <T>{draft.basis ? 'Reference column' : 'Choose one column and enter its values'}</T>
+              <Row>
+                {['100 g', 'Serving'].map((basis) => (
+                  <Button
+                    key={basis}
+                    title={'Per ' + basis}
+                    active={draft.basis === basis}
+                    onPress={() =>
+                      edit({
+                        ...draft,
+                        basis,
+                        values: basis === draft.basis ? draft.values : {},
+                      })
+                    }
+                  />
+                ))}
+              </Row>
+              <Field
+                placeholder="Serving weight (g)"
+                value={draft.serving}
+                keyboardType="decimal-pad"
+                onChangeText={(serving) => edit({ ...draft, serving })}
+              />
+              {keys.map((k) => (
+                <View key={k}>
+                  <T>
+                    {fields[k]} ({k === 'sodium' ? 'mg' : 'g'})
+                  </T>
+                  <Field
+                    keyboardType="decimal-pad"
+                    placeholder="Unknown"
+                    value={draft.values[k] ?? ''}
+                    onChangeText={(v) => edit({ ...draft, values: { ...draft.values, [k]: v } })}
+                  />
+                </View>
+              ))}
+              <Field
+                placeholder="Ingredients"
+                multiline
+                value={draft.ingredients}
+                onChangeText={(ingredients) => edit({ ...draft, ingredients })}
+              />
+              <Field
+                placeholder="Declared allergens"
+                multiline
+                value={draft.allergens}
+                onChangeText={(allergens) => edit({ ...draft, allergens })}
+              />
+              <T>Check allergens on the original package. Scans may miss warnings.</T>
+              {!!error && <T>{error}</T>}
+              <Button
+                primary
+                title="Review portion"
+                onPress={() => {
+                  try {
+                    choose([
+                      {
+                        ...labelFood(draft, 'label-' + randomUUID()),
+                        scanNote: 'English label · ' + raw.split(' · ')[0],
+                      },
+                    ]);
+                  } catch (e) {
+                    problem(e);
+                  }
+                }}
+              />
+            </Card>
+          )}
+          <Row>
+            <Button title="Scan barcode" onPress={() => reset('barcode')} />
+            <Button title="Scan label" onPress={() => reset('label')} />
+          </Row>
+        </Page>
+      </Motion.View>
     );
   const viewfinder = (
     <View
@@ -452,8 +474,37 @@ function Session({
             overflow: 'hidden',
           }}
         >
-          {[0,1,2,3].map(i=><Animated.View key={i} style={{position:'absolute',top:i<2?0:undefined,bottom:i>=2?0:undefined,left:i%2?undefined:0,right:i%2?0:undefined,width:42,height:42,borderColor:ink.signal,borderTopWidth:i<2?4:0,borderBottomWidth:i>=2?4:0,borderLeftWidth:i%2?0:4,borderRightWidth:i%2?4:0,opacity:line.interpolate({inputRange:[0,1],outputRange:[1,.62]})}}/>)}
-          {busy&&<Animated.View style={{transform:[{translateY:line.interpolate({inputRange:[0,1],outputRange:[12,124]})}]}}><LiveTrace label="Analysing image" fraction={1} height={14} stroke={2}/></Animated.View>}
+          {[0, 1, 2, 3].map((i) => (
+            <Animated.View
+              key={i}
+              style={{
+                position: 'absolute',
+                top: i < 2 ? 0 : undefined,
+                bottom: i >= 2 ? 0 : undefined,
+                left: i % 2 ? undefined : 0,
+                right: i % 2 ? 0 : undefined,
+                width: 42,
+                height: 42,
+                borderColor: ink.signal,
+                borderTopWidth: i < 2 ? 4 : 0,
+                borderBottomWidth: i >= 2 ? 4 : 0,
+                borderLeftWidth: i % 2 ? 0 : 4,
+                borderRightWidth: i % 2 ? 4 : 0,
+                opacity: line.interpolate({ inputRange: [0, 1], outputRange: [1, 0.62] }),
+              }}
+            />
+          ))}
+          {busy && (
+            <Animated.View
+              style={{
+                transform: [
+                  { translateY: line.interpolate({ inputRange: [0, 1], outputRange: [12, 124] }) },
+                ],
+              }}
+            >
+              <LiveTrace label="Analysing image" fraction={1} height={14} stroke={2} />
+            </Animated.View>
+          )}
         </View>
       ) : (
         <Card>
@@ -560,9 +611,33 @@ function Session({
                   title={mode === 'photo' ? 'Identify foods' : 'Read label'}
                   onPress={capture}
                 />
-                <View style={{ height: 50, backgroundColor:dark.raised, justifyContent:'center', overflow: 'hidden', borderRadius: 12 }}>
-                  <View pointerEvents="none" style={{position:'absolute',alignSelf:'center',zIndex:2,backgroundColor:dark.raised,width:'100%',alignItems:'center',justifyContent:'center',height:50}}><T style={{color:dark.ink}}>Choose from gallery</T></View>
-                  <WebView style={{backgroundColor:'transparent'}} containerStyle={{backgroundColor:'transparent'}}
+                <View
+                  style={{
+                    height: 50,
+                    backgroundColor: dark.raised,
+                    justifyContent: 'center',
+                    overflow: 'hidden',
+                    borderRadius: 12,
+                  }}
+                >
+                  <View
+                    pointerEvents="none"
+                    style={{
+                      position: 'absolute',
+                      alignSelf: 'center',
+                      zIndex: 2,
+                      backgroundColor: dark.raised,
+                      width: '100%',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      height: 50,
+                    }}
+                  >
+                    <T style={{ color: dark.ink }}>Choose from gallery</T>
+                  </View>
+                  <WebView
+                    style={{ backgroundColor: 'transparent' }}
+                    containerStyle={{ backgroundColor: 'transparent' }}
                     source={source}
                     ref={web}
                     originWhitelist={['*']}

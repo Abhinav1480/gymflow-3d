@@ -1,4 +1,5 @@
-import {usePalette} from './ui';
+import { Hydration } from './Milestones';
+import { usePalette } from './ui';
 import React, { useState } from 'react';
 import { View, Switch } from 'react-native';
 import { Button, Card, Field, Page, Row, T, ThemeContext } from './trainingUi';
@@ -145,6 +146,7 @@ function CheckInForm({ record, onSave }: { record: CheckIn; onSave: (r: CheckIn)
       </Card>
       <Card>
         <T kind="h">Hydration</T>
+        <Hydration ml={Number(water)} />
         <T>Water recorded (ml)</T>
         <Field
           keyboardType="number-pad"
@@ -172,7 +174,7 @@ function ReminderSettings({
   onChange,
   workoutDays = [],
 }: Common & { workoutDays?: number[] }) {
-  const colors=usePalette();
+  const colors = usePalette();
   const [draft, setDraft] = useState<Preferences>(value.reminders),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState('');
@@ -232,7 +234,10 @@ function ReminderSettings({
       {(Object.keys(categoryLabels) as Category[]).map((k) => (
         <Card key={k}>
           <Row>
-            <Switch trackColor={{false:colors.chart,true:colors.signal}} thumbColor={draft.enabled[k]?colors.accentInk:colors.ink} style={{minHeight:48}}
+            <Switch
+              trackColor={{ false: colors.chart, true: colors.signal }}
+              thumbColor={draft.enabled[k] ? colors.accentInk : colors.ink}
+              style={{ minHeight: 48 }}
               disabled={busy}
               accessibilityLabel={categoryLabels[k]}
               value={Boolean(draft.enabled[k])}

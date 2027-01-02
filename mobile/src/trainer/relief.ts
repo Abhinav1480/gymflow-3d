@@ -5,7 +5,7 @@ precision highp float;
 varying highp vec3 normal,world,rest;
 
 uniform vec3 eye,light;
-uniform float closedPalm,pickId,anatomical,tints[21];
+uniform float fillProgress,closedPalm,pickId,anatomical,tints[21];
 float ridge=-100.,region=0.,strand=0.,paint=0.;
 float panel(float u,float v,float w,float h){
  vec2 q=abs(vec2(u/w,v/h));
@@ -212,6 +212,11 @@ void main(){
  vec3 dye=base*(1.-.58*knit)*(1.+.1*exp(-abs(ridge+4.)*.33));
  if(anatomical>.5){
    float mask=smoothstep(-.8,1.,ridge)*definition;
+   // Start at the center of each relief panel, spreading to its tendon line.
+   if(anatomical>1.5 && fillProgress<1.) {
+     float threshold=mix(52.,-6.,fillProgress);
+     mask*=smoothstep(threshold-4.,threshold+4.,min(ridge,47.));
+   }
    if(anatomical>1.5){paint*=smoothstep(.0,.4,paint);tone=mix(tone,.42+.58*tone,mask*min(1.,paint));}
    if(paint>1.5||anatomical>1.5) dye=mix(dye,vec3(.65882,.86275,.27059),mask*min(1.,paint));
    else if(paint>.5)dye=mix(dye,vec3(.33,.74,.91),mask);

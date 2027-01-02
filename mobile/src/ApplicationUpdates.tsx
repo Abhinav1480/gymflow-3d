@@ -10,18 +10,14 @@ import { cloud } from './storage';
 
 const lastCheckKey = 'gymflow.lastUpdateCheck';
 const settings = Constants.expoConfig?.extra?.gymflow;
-const errorMessage = (e: unknown) =>
-  e instanceof Error ? e.message : String(e);
+const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function UpdateCheckRecorder() {
   const state = Updates.useUpdates();
   const checked = state.lastCheckForUpdateTimeSinceRestart?.getTime();
   useEffect(() => {
     if (checked && !state.checkError) {
-      void SecureStore.setItemAsync(
-        lastCheckKey,
-        new Date(checked).toISOString(),
-      ).catch(() => {});
+      void SecureStore.setItemAsync(lastCheckKey, new Date(checked).toISOString()).catch(() => {});
     }
   }, [checked, state.checkError]);
   return null;
@@ -50,8 +46,7 @@ export function ApplicationUpdates({
   const request = useRef<AbortController | undefined>(undefined);
   const [info, showInfo] = useState(false);
   const infoNative = state.currentlyRunning;
-  const repo =
-    typeof settings?.releaseRepo === 'string' ? settings.releaseRepo : '';
+  const repo = typeof settings?.releaseRepo === 'string' ? settings.releaseRepo : '';
   const links = releaseLinks(repo, release);
   const build = Application.nativeBuildVersion;
   const legacyLauncher =
@@ -59,19 +54,14 @@ export function ApplicationUpdates({
     Application.applicationId === 'app.gymflow.training' &&
     /^gymflow\b/i.test(Application.applicationName ?? '');
   const nextNative =
-    Platform.OS === 'android' &&
-    release &&
-    build &&
-    release.versionCode > Number(build);
-  const activeJob =
-    busy || state.isChecking || state.isDownloading || state.isRestarting;
+    Platform.OS === 'android' && release && build && release.versionCode > Number(build);
+  const activeJob = busy || state.isChecking || state.isDownloading || state.isRestarting;
 
   useEffect(() => {
     mounted.current = true;
     void SecureStore.getItemAsync(lastCheckKey)
       .then((value) => {
-        if (mounted.current && value)
-          setLastCheck((current) => current ?? value);
+        if (mounted.current && value) setLastCheck((current) => current ?? value);
       })
       .catch(() => {});
     return () => {
@@ -105,15 +95,21 @@ export function ApplicationUpdates({
   async function fetchPrivate() {
     if (!signedIn || !cloud) throw Error('Sign in to access private releases.');
     const result = await cloud.functions.invoke('native-release', { body: { action: 'latest' } });
-    if (result.error) throw Error('Private release access is unavailable. Open release notes in your signed-in GitHub browser.');
+    if (result.error)
+      throw Error(
+        'Private release access is unavailable. Open release notes in your signed-in GitHub browser.',
+      );
     return parsePrivateRelease(result.data, repo);
   }
   async function downloadNative() {
     if (!release || !links?.apk) return;
     if (!privateRelease) return Linking.openURL(links.apk);
     const fresh = await fetchPrivate();
-    if (fresh.release.tag !== release.tag || fresh.release.sha256 !== release.sha256 ||
-        fresh.release.versionCode !== release.versionCode) {
+    if (
+      fresh.release.tag !== release.tag ||
+      fresh.release.sha256 !== release.sha256 ||
+      fresh.release.versionCode !== release.versionCode
+    ) {
       throw Error('A different release is available. Check for updates again.');
     }
     if (mounted.current) await Linking.openURL(fresh.apkUrl);
@@ -133,11 +129,11 @@ export function ApplicationUpdates({
         throw Error(
           response.status === 404
             ? 'No public release metadata is available. View releases in your signed-in browser for a private repository.'
-            : 'GitHub release information is unavailable (HTTP ' +
-                response.status +
-                ').',
+            : 'GitHub release information is unavailable (HTTP ' + response.status + ').',
         );
-      const next = usePrivate ? (await fetchPrivate()).release : parseRelease(await response.json());
+      const next = usePrivate
+        ? (await fetchPrivate()).release
+        : parseRelease(await response.json());
       if (mounted.current) {
         setPrivateRelease(usePrivate);
         setRelease(next);
@@ -185,25 +181,19 @@ export function ApplicationUpdates({
   }
   const open = (url: string) => run(() => Linking.openURL(url));
   const restart = () =>
-    Alert.alert(
-      'Restart Forge?',
-      'Your saved journal will reopen after the update.',
-      [
-        { text: 'Later', style: 'cancel' },
-        {
-          text: 'Restart',
-          onPress: () =>
-            void run(async () => {
-              await prepareRestart();
-              if (mounted.current) await Updates.reloadAsync();
-            }),
-        },
-      ],
-    );
+    Alert.alert('Restart Forge?', 'Your saved journal will reopen after the update.', [
+      { text: 'Later', style: 'cancel' },
+      {
+        text: 'Restart',
+        onPress: () =>
+          void run(async () => {
+            await prepareRestart();
+            if (mounted.current) await Updates.reloadAsync();
+          }),
+      },
+    ]);
   const updateError =
-    state.checkError?.message ||
-    state.downloadError?.message ||
-    infoNative.emergencyLaunchReason;
+    state.checkError?.message || state.downloadError?.message || infoNative.emergencyLaunchReason;
   const available = state.downloadedUpdate ?? state.availableUpdate;
   const updateNotes =
     available?.type === Updates.UpdateInfoType.NEW
@@ -217,11 +207,10 @@ export function ApplicationUpdates({
       : undefined;
   return (
     <Page>
-
       <Title>Application updates</Title>
       <Body>
-        Forge {Application.nativeApplicationVersion ?? 'Unknown version'} ·
-        Build {build ?? 'Unknown'}
+        Forge {Application.nativeApplicationVersion ?? 'Unknown version'} · Build{' '}
+        {build ?? 'Unknown'}
       </Body>
       <Card>
         <Label>Compatible app updates</Label>
@@ -243,9 +232,7 @@ export function ApplicationUpdates({
         )}
         <Body>
           Last successful check ·{' '}
-          {lastCheck
-            ? new Date(lastCheck).toLocaleString()
-            : 'No check recorded'}
+          {lastCheck ? new Date(lastCheck).toLocaleString() : 'No check recorded'}
         </Body>
         <Button
           title="Check for updates"
@@ -270,11 +257,7 @@ export function ApplicationUpdates({
             onPress={restart}
           />
         )}
-        {activeWorkout && (
-          <Body>
-            Your workout is active. Finish it before applying an update.
-          </Body>
-        )}
+        {activeWorkout && <Body>Your workout is active. Finish it before applying an update.</Body>}
         {!!updateNotes && <Body>{updateNotes}</Body>}
         {!!updateError && <Body>{updateError}</Body>}
         {!!notice && <Body>{notice}</Body>}
@@ -283,9 +266,9 @@ export function ApplicationUpdates({
         <Label>{legacyLauncher ? 'Home screen name' : 'Native release'}</Label>
         {legacyLauncher && (
           <Body>
-            This Android installation still uses the old launcher name. If you
-            already have Forge.apk, open it in Files and tap Update. Keep the
-            current app installed to preserve your journal.
+            This Android installation still uses the old launcher name. If you already have
+            Forge.apk, open it in Files and tap Update. Keep the current app installed to preserve
+            your journal.
           </Body>
         )}
         <Body>
@@ -304,17 +287,13 @@ export function ApplicationUpdates({
           </>
         )}
         {links && (
-          <Button
-            secondary
-            title="View release notes"
-            onPress={() => void open(links.notes)}
-          />
+          <Button secondary title="View release notes" onPress={() => void open(links.notes)} />
         )}
         {nextNative && links?.apk && (
           <>
             <Body>
-              Android will ask you to approve installation. Install over your
-              current app to keep its journal.
+              Android will ask you to approve installation. Install over your current app to keep
+              its journal.
             </Body>
             <Button
               title={legacyLauncher ? 'Download Forge for Android' : 'Download new APK'}
@@ -327,37 +306,24 @@ export function ApplicationUpdates({
       </Card>
       <Button
         secondary
-        title={
-          info ? 'Hide application information' : 'View application information'
-        }
+        title={info ? 'Hide application information' : 'View application information'}
         onPress={() => showInfo(!info)}
       />
       {info && (
         <Card>
           <Label>Application information</Label>
           <Body>Application ID · {Application.applicationId}</Body>
+          <Body>Runtime · {infoNative.runtimeVersion || 'Unavailable on embedded-only build'}</Body>
           <Body>
-            Runtime ·{' '}
-            {infoNative.runtimeVersion || 'Unavailable on embedded-only build'}
+            Channel · {infoNative.channel || (Updates.isEnabled ? settings?.channel : 'Unlinked')}
           </Body>
-          <Body>
-            Channel ·{' '}
-            {infoNative.channel ||
-              (Updates.isEnabled ? settings?.channel : 'Unlinked')}
-          </Body>
-          <Body>
-            Running update · {infoNative.updateId || 'Embedded bundle'}
-          </Body>
+          <Body>Running update · {infoNative.updateId || 'Embedded bundle'}</Body>
           <Body>
             Update source ·{' '}
-            {infoNative.isEmbeddedLaunch
-              ? 'Installed application'
-              : 'Downloaded update'}
+            {infoNative.isEmbeddedLaunch ? 'Installed application' : 'Downloaded update'}
           </Body>
           <Body>
-            Update date ·{' '}
-            {infoNative.createdAt?.toLocaleString() ??
-              'Not supplied by runtime'}
+            Update date · {infoNative.createdAt?.toLocaleString() ?? 'Not supplied by runtime'}
           </Body>
         </Card>
       )}

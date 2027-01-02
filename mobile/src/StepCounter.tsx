@@ -47,8 +47,8 @@ type Status =
   | 'unavailable'
   | 'error';
 type State = {
-  goal:number;
-  saveGoal:(goal:number)=>Promise<void>;
+  goal: number;
+  saveGoal: (goal: number) => Promise<void>;
   log: StepLog;
   status: Status;
   busy: boolean;
@@ -63,11 +63,22 @@ const Context = createContext<State | null>(null);
 export const useSteps = () => useContext(Context)!;
 
 export function StepCounterProvider({ children }: { children: React.ReactNode }) {
-  const [goal,setGoal]=useState(8000);
-  useEffect(()=>{let mounted=true; SecureStore.getItemAsync('forge.steps.goal').then(v=>{if(mounted&&v&&/^[1-9]\d{0,5}$/.test(v))setGoal(+v)}).catch(()=>{});return ()=>{mounted=false}},[]);
-  async function saveGoal(n:number){
-   if(!Number.isInteger(n)||n<1||n>999999)throw Error('Invalid step goal');
-   await SecureStore.setItemAsync('forge.steps.goal',String(n));setGoal(n);
+  const [goal, setGoal] = useState(8000);
+  useEffect(() => {
+    let mounted = true;
+    SecureStore.getItemAsync('forge.steps.goal')
+      .then((v) => {
+        if (mounted && v && /^[1-9]\d{0,5}$/.test(v)) setGoal(+v);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
+  async function saveGoal(n: number) {
+    if (!Number.isInteger(n) || n < 1 || n > 999999) throw Error('Invalid step goal');
+    await SecureStore.setItemAsync('forge.steps.goal', String(n));
+    setGoal(n);
   }
   const [log, setLog] = useState(() => restore(null, false));
   const current = useRef(log);
@@ -230,7 +241,9 @@ export function StepCounterProvider({ children }: { children: React.ReactNode })
   return (
     <Context.Provider
       value={{
-        goal,saveGoal,log,
+        goal,
+        saveGoal,
+        log,
         status,
         busy,
         resumeMode,

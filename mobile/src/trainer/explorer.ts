@@ -14,7 +14,7 @@ export function explorerPage(cfg: object, labels: Record<string,string> = {}) {
  <style>
  @font-face{font-family:Inter;src:url(data:font/woff;base64,${inter}) format('woff');font-weight:600}
  *{margin:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
- :root{color-scheme:dark;--lime:#C2F751;--panel:min(100vw,66.667vh,700px)}
+ :root{color-scheme:dark;--lime:#C1FA52;--panel:min(100vw,66.667vh,700px)}
  body{height:100vh;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:clamp(39px,5.1vh,70px) minmax(0,1fr) clamp(61px,8.6vh,112px) auto;
  background:#0b0d12;color:#f6f6f8;font:600 16px Inter,system-ui,sans-serif;overflow:hidden;user-select:none}
  button{cursor:pointer;font:inherit;color:inherit;background:none;border:0;padding:0;min-height:44px;touch-action:manipulation}
@@ -101,6 +101,11 @@ window.command=(key,value)=>{
  runCommand(key,value);
  if(key==='select'&&explorerGroups[value]){
   const label=byId('label');
+  if(!reducedMotion&&label.textContent!==translateLabel(value)){
+    const card=document.querySelector('.card');
+    card.getAnimations?.().forEach(a=>a.cancel());
+    card.animate?.([{transform:'translateY(16px)',opacity:.6},{transform:'translateY(0)',opacity:1}],{duration:260,easing:'ease-out'});
+  }
   label.textContent=translateLabel(value);
   label.style.fontSize=label.textContent.length>8?'.8em':'';
   document.querySelector('.name').setAttribute('aria-label',label.textContent+', muscle index');

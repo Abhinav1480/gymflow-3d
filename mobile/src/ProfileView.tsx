@@ -280,9 +280,7 @@ export default function ProfileView({
             </>
           )
         ) : (
-          <Body>
-            Saved on this device. Export your journal to keep a backup.
-          </Body>
+          <Body>Saved on this device. Export your journal to keep a backup.</Body>
         )}
         <Button
           secondary

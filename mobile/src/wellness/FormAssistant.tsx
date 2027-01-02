@@ -1,5 +1,5 @@
-import {Readings,SkeletonTrace} from './Tracking';
-import {ink} from '../theme';
+import { Readings, SkeletonTrace } from './Tracking';
+import { ink } from '../theme';
 import React, { useEffect, useRef, useState } from 'react';
 import { Linking, AppState, Image, Text, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -149,7 +149,18 @@ function Form() {
               style={{ position: 'absolute', width: '100%', height: '100%' }}
             />
           )}
-          {active&&width>0&&<SkeletonTrace pattern={pattern} status={status} edges={edges} points={points.map(p=>({...p,x:dx+p.x*scale*aspect,y:dy+p.y*scale}))}/>}
+          {active && width > 0 && (
+            <SkeletonTrace
+              pattern={pattern}
+              status={status}
+              edges={edges}
+              points={points.map((p) => ({
+                ...p,
+                x: dx + p.x * scale * aspect,
+                y: dy + p.y * scale,
+              }))}
+            />
+          )}
           {active && (
             <View
               pointerEvents="none"
@@ -174,7 +185,7 @@ function Form() {
             </View>
           )}
         </View>
-        <Readings state={status} signal={signal}/>
+        <Readings state={status} signal={signal} />
         <T kind="dim">{status.feedback}</T>
       </Card>
       <Button

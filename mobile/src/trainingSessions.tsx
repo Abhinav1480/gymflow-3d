@@ -1,11 +1,12 @@
-import {Segments,Empty} from './Shared';
-import {useMotionOff} from './LiveTrace';
+import { Segments, Empty } from './Shared';
+import { SharedTitle } from './SharedTitle';
+import { useMotionOff } from './LiveTrace';
 import * as Haptics from 'expo-haptics';
-import {Gesture,GestureDetector} from 'react-native-gesture-handler';
-import {runOnJS,useSharedValue} from 'react-native-reanimated';
-import {Stepper,Timer,Guide,Logged,RecordButton} from './SessionTools';
-import {LiveTrace} from './LiveTrace';
-import {ink} from './theme';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { runOnJS, useSharedValue } from 'react-native-reanimated';
+import { Stepper, Timer, Guide, Logged, RecordButton } from './SessionTools';
+import { LiveTrace } from './LiveTrace';
+import { ink } from './theme';
 import { Target, Progress, typography } from './design';
 import { useTranslate, useLocale } from './language';
 import React, { useEffect, useState } from 'react';
@@ -60,7 +61,7 @@ export function Live({
     item = s.items[s.current],
     all = [...exercises, ...data.custom],
     e = all.find((v) => v.id === item?.exerciseId);
-  const [recent,mark]=useState(-1);
+  const [recent, mark] = useState(-1);
   const [now, clock] = useState(Date.now()),
     [reps, setReps] = useState(String(item?.reps ?? 8)),
     [weight, setWeight] = useState('0');
@@ -119,7 +120,7 @@ export function Live({
       items: replaceItem({ ...item, records }),
       restUntil: edit === null && restLength > 0 ? at + restLength * 1000 : s.restUntil,
     });
-    if(edit===null) mark(at);
+    if (edit === null) mark(at);
     setEdit(null);
     clock(at);
   }
@@ -187,13 +188,45 @@ export function Live({
         />
         <Button title="End" icon="square" onPress={end} />
       </Row>
-      <T kind="label">{s.name} · {durationText(elapsed(s,now))} · {numberOfSets(s)} {numberOfSets(s)===1?'set':'sets'} logged</T>
-      <T kind="title">{e?.name??'Session review'}</T>
+      <SharedTitle id={'live-' + s.name}>
+        <T kind="label">
+          {s.name} · {durationText(elapsed(s, now))} · {numberOfSets(s)}{' '}
+          {numberOfSets(s) === 1 ? 'set' : 'sets'} logged
+        </T>
+      </SharedTitle>
+      <T kind="title">{e?.name ?? 'Session review'}</T>
       {e && item ? (
         <>
-          <LiveTrace label="Session progress" fraction={numberOfSets(s)/Math.max(1,s.items.reduce((n,i)=>n+i.sets,0))} height={16} stroke={6} ticks={Math.min(40,s.items.reduce((n,i)=>n+i.sets,0))}/>
-          <Timer key={s.current} remaining={remaining} paused={paused} seconds={restLength} sets={item.records.length} planned={item.sets}/>
-          {remaining>0&&<Button title="End rest" onPress={()=>update({...s,restUntil:null,remainingRest:0})}/>}
+          <LiveTrace
+            label="Session progress"
+            fraction={
+              numberOfSets(s) /
+              Math.max(
+                1,
+                s.items.reduce((n, i) => n + i.sets, 0),
+              )
+            }
+            height={16}
+            stroke={6}
+            ticks={Math.min(
+              40,
+              s.items.reduce((n, i) => n + i.sets, 0),
+            )}
+          />
+          <Timer
+            key={s.current}
+            remaining={remaining}
+            paused={paused}
+            seconds={restLength}
+            sets={item.records.length}
+            planned={item.sets}
+          />
+          {remaining > 0 && (
+            <Button
+              title="End rest"
+              onPress={() => update({ ...s, restUntil: null, remainingRest: 0 })}
+            />
+          )}
           <Card>
             <T kind="h">{edit === null ? 'Record a set' : tr('Edit set') + ' ' + (edit + 1)}</T>
             <T kind="dim">
@@ -207,51 +240,60 @@ export function Live({
                   .join(', ')}
               </T>
             )}
-            <Stepper value={reps} change={setReps} label={tr(e.unit==='sec'?'Seconds':'Reps')}/>
-            <Stepper value={weight} change={setWeight} label={tr('Load (kg)')} load/>
-            <RecordButton editing={edit!==null} disabled={!valid||paused} save={record}/>
-            {edit!==null&&<Button title="Cancel" onPress={()=>setEdit(null)}/>}
-            {item.records.map((r,i)=>(
-              <Logged key={r.at+'-'+i} fresh={recent===r.at}><Button
-                title={
-                  tr('Workout set') +
-                  ' ' +
-                  (i + 1) +
-                  '  ·  ' +
-                  r.reps +
-                  ' ' +
-                  tr(e.unit) +
-                  '  ·  ' +
-                  r.kg +
-                  ' kg   ✎'
-                }
-                onPress={() => {
-                  setEdit(i);
-                  setReps(String(r.reps));
-                  setWeight(String(r.kg));
-                }}
-              /></Logged>
+            <Stepper
+              value={reps}
+              change={setReps}
+              label={tr(e.unit === 'sec' ? 'Seconds' : 'Reps')}
+            />
+            <Stepper value={weight} change={setWeight} label={tr('Load (kg)')} load />
+            <RecordButton editing={edit !== null} disabled={!valid || paused} save={record} />
+            {edit !== null && <Button title="Cancel" onPress={() => setEdit(null)} />}
+            {item.records.map((r, i) => (
+              <Logged key={r.at + '-' + i} fresh={recent === r.at}>
+                <Button
+                  title={
+                    tr('Workout set') +
+                    ' ' +
+                    (i + 1) +
+                    '  ·  ' +
+                    r.reps +
+                    ' ' +
+                    tr(e.unit) +
+                    '  ·  ' +
+                    r.kg +
+                    ' kg   ✎'
+                  }
+                  onPress={() => {
+                    setEdit(i);
+                    setReps(String(r.reps));
+                    setWeight(String(r.kg));
+                  }}
+                />
+              </Logged>
             ))}
           </Card>
-          <Guide><T>{e.cue}</T>{hasTrainerAnimation(e.id) && <Trainer exercise={e.id} compact />}
-          <Card>
-            <T kind="label">
-              {tr('Exercise')} {s.current + 1} / {s.items.length}
-            </T>
+          <Guide>
+            <T>{e.cue}</T>
+            {hasTrainerAnimation(e.id) && <Trainer exercise={e.id} compact />}
+            <Card>
+              <T kind="label">
+                {tr('Exercise')} {s.current + 1} / {s.items.length}
+              </T>
 
-            <T>Watch for this mistake · {e.mistake}</T>
-            <T kind="dim">
-              {e.breathing} {e.safety}
-            </T>
-            <Row>
-              <Button
-                icon={spoken ? 'volume-2' : 'volume-x'}
-                title={spoken ? 'Voice cues on' : 'Voice cues off'}
-                active={spoken}
-                onPress={() => speak(!spoken)}
-              />
-            </Row>
-          </Card></Guide>
+              <T>Watch for this mistake · {e.mistake}</T>
+              <T kind="dim">
+                {e.breathing} {e.safety}
+              </T>
+              <Row>
+                <Button
+                  icon={spoken ? 'volume-2' : 'volume-x'}
+                  title={spoken ? 'Voice cues on' : 'Voice cues off'}
+                  active={spoken}
+                  onPress={() => speak(!spoken)}
+                />
+              </Row>
+            </Card>
+          </Guide>
           <Card>
             <T kind="label">REST TIMER</T>
             <T kind="h">{remaining > 0 ? durationText(remaining) : 'Ready when you are'}</T>
@@ -265,7 +307,6 @@ export function Live({
                 />
               ))}
             </Row>
-
           </Card>
           <Row>
             <Button
@@ -377,7 +418,9 @@ export function Insights({ data }: { data: TrainingData }) {
     c = useColors();
   const days = Array.from({ length: period }, (_, i) => dateKey(offsetDate(i - period + 1))),
     all = [...exercises, ...data.custom];
-  const entries = data.history.filter((s) => days.includes(dateKey(new Date(s.ended ?? s.started)))),
+  const entries = data.history.filter((s) =>
+      days.includes(dateKey(new Date(s.ended ?? s.started))),
+    ),
     grouped = days.map((d) => entries.filter((e) => dateKey(new Date(e.started)) === d));
   const minutes = grouped.map((group) =>
     Math.round(group.reduce((sum, e) => sum + e.elapsedMs / 60000, 0)),
@@ -401,7 +444,15 @@ export function Insights({ data }: { data: TrainingData }) {
     <Page>
       <T kind="label">TRAINING INSIGHTS</T>
       <T kind="title">Your progress</T>
-      <Segments labels={['7 days','30 days']} index={period===7?0:1} choose={i=>{setPeriod(i?30:7);select(null);setMovement('')}}/>
+      <Segments
+        labels={['7 days', '30 days']}
+        index={period === 7 ? 0 : 1}
+        choose={(i) => {
+          setPeriod(i ? 30 : 7);
+          select(null);
+          setMovement('');
+        }}
+      />
       <Card>
         <T kind="label">LAST {period} DAYS</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
@@ -422,7 +473,12 @@ export function Insights({ data }: { data: TrainingData }) {
           value={grouped.filter((g) => g.length).length}
           max={period}
         />
-        {!entries.length && <Empty title="No sessions in this window" hint="Finish a workout to add it to your history."/>}
+        {!entries.length && (
+          <Empty
+            title="No sessions in this window"
+            hint="Finish a workout to add it to your history."
+          />
+        )}
       </Card>
       <Card>
         <T kind="h">Workout duration</T>
@@ -452,12 +508,15 @@ export function Insights({ data }: { data: TrainingData }) {
               style={{
                 alignItems: 'center',
                 padding: 5,
-                minWidth: 48,minHeight: 48,
+                minWidth: 48,
+                minHeight: 48,
                 justifyContent: 'center',
                 borderWidth: 1,
                 borderColor: selected === d ? c.accent : c.line,
                 borderRadius: 8,
-                backgroundColor: grouped[i].length ? c.signal+(minutes[i]>45?'60':minutes[i]>20?'45':'28') : c.bg,
+                backgroundColor: grouped[i].length
+                  ? c.signal + (minutes[i] > 45 ? '60' : minutes[i] > 20 ? '45' : '28')
+                  : c.bg,
               }}
             >
               <T>{Number(d.slice(-2))}</T>
@@ -565,20 +624,96 @@ function Trend({
     height = 108,
     pad = 10,
     dx = Math.max(0, width - 2 * pad) / Math.max(1, minutes.length - 1);
-  const points=React.useMemo(()=>minutes.map((m,i)=>[pad+i*dx,height-pad-(height-2*pad)*m/max]),[width,minutes.join(',')]);
-  const quiet=useMotionOff(),current=useSharedValue(-1),index=days.indexOf(selected??'');
-  const change=(i:number)=>{onSelect(days[i]);if(!quiet)void Haptics.selectionAsync().catch(()=>{})};
-  const length=days.length;
-  const scrub=Gesture.Pan().activeOffsetX([-5,5]).failOffsetY([-10,10]).onUpdate(e=>{
-    const i=Math.max(0,Math.min(length-1,Math.round((e.x-pad)/Math.max(1,dx))));
-    if(i!==current.value){current.value=i;runOnJS(change)(i)}
-  }).onFinalize(()=>{current.value=-1});
-  const tap=Gesture.Tap().onEnd(e=>{runOnJS(change)(Math.max(0,Math.min(length-1,Math.round((e.x-pad)/Math.max(1,dx)))))});
-  return <GestureDetector gesture={Gesture.Race(scrub,tap)}><View collapsable={false} onLayout={e=>setWidth(e.nativeEvent.layout.width)} style={{height:height+36}}
-   accessible accessibilityRole="adjustable" accessibilityLabel="Minutes trained each day" accessibilityValue={{text:index<0?'Select a date':days[index]+', '+minutes[index]+' minutes'}}
-   accessibilityActions={[{name:'increment'},{name:'decrement'}]} onAccessibilityAction={e=>change(Math.min(length-1,Math.max(0,index+(e.nativeEvent.actionName==='increment'?1:-1))))}>
-   {width>1&&<View style={{marginTop:32}}><LiveTrace label="Training duration" description={minutes.join(', ')+' minutes'} points={points} width={width} height={height} color={minutes.some(Boolean)?c.signal:c.line} fraction={1}/></View>}
-   {index>=0&&<><View style={{position:'absolute',top:32,height,width:1,backgroundColor:c.muted,left:pad+dx*index}}/>
-    <View style={{position:'absolute',left:Math.max(0,Math.min(width-94,pad+index*dx-47)),backgroundColor:c.chip,padding:6,borderRadius:12,width:94}}><T style={{textAlign:'center'}}>{minutes[index]} min</T></View></>}
-   </View></GestureDetector>
+  const points = React.useMemo(
+    () => minutes.map((m, i) => [pad + i * dx, height - pad - ((height - 2 * pad) * m) / max]),
+    [width, minutes.join(',')],
+  );
+  const quiet = useMotionOff(),
+    current = useSharedValue(-1),
+    index = days.indexOf(selected ?? '');
+  const change = (i: number) => {
+    onSelect(days[i]);
+    if (!quiet) void Haptics.selectionAsync().catch(() => {});
+  };
+  const length = days.length;
+  const scrub = Gesture.Pan()
+    .activeOffsetX([-5, 5])
+    .failOffsetY([-10, 10])
+    .onUpdate((e) => {
+      const i = Math.max(0, Math.min(length - 1, Math.round((e.x - pad) / Math.max(1, dx))));
+      if (i !== current.value) {
+        current.value = i;
+        runOnJS(change)(i);
+      }
+    })
+    .onFinalize(() => {
+      current.value = -1;
+    });
+  const tap = Gesture.Tap().onEnd((e) => {
+    runOnJS(change)(Math.max(0, Math.min(length - 1, Math.round((e.x - pad) / Math.max(1, dx)))));
+  });
+  return (
+    <GestureDetector gesture={Gesture.Race(scrub, tap)}>
+      <View
+        collapsable={false}
+        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+        style={{ height: height + 36 }}
+        accessible
+        accessibilityRole="adjustable"
+        accessibilityLabel="Minutes trained each day"
+        accessibilityValue={{
+          text: index < 0 ? 'Select a date' : days[index] + ', ' + minutes[index] + ' minutes',
+        }}
+        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+        onAccessibilityAction={(e) =>
+          change(
+            Math.min(
+              length - 1,
+              Math.max(0, index + (e.nativeEvent.actionName === 'increment' ? 1 : -1)),
+            ),
+          )
+        }
+      >
+        {width > 1 && (
+          <View style={{ marginTop: 32 }}>
+            <LiveTrace
+              label="Training duration"
+              description={minutes.join(', ') + ' minutes'}
+              points={points}
+              width={width}
+              height={height}
+              color={minutes.some(Boolean) ? c.signal : c.line}
+              fraction={1}
+            />
+          </View>
+        )}
+        {index >= 0 && (
+          <>
+            <View
+              style={{
+                position: 'absolute',
+                top: 32,
+                height,
+                width: 1,
+                backgroundColor: c.muted,
+                left: pad + dx * index,
+              }}
+            />
+            <View
+              style={{
+                position: 'absolute',
+                left: Math.max(0, Math.min(width - 94, pad + index * dx - 47)),
+                backgroundColor: c.chip,
+                padding: 6,
+                borderRadius: 12,
+                width: 94,
+              }}
+            >
+              <T style={{ textAlign: 'center' }}>{minutes[index]} min</T>
+            </View>
+          </>
+        )}
+      </View>
+    </GestureDetector>
+  );
 }

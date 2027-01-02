@@ -1,4 +1,4 @@
-import {Count,Empty} from '../Shared';
+import { Count, Empty } from '../Shared';
 import { Target, IconKey } from '../design';
 import { useTrainingPalette } from '../trainingUi';
 import { useTranslate, useLocale } from '../language';
@@ -204,16 +204,39 @@ export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
       ))}
     </Row>
   );
-  const palette=useTrainingPalette();
+  const palette = useTrainingPalette();
   const foodButtons = (foods: Food[], action: (f: Food) => void) => (
     <View>
-      {foods.map(f=>{
-       const macro=(v?:number)=>v==null?'unknown':format(v)+' g';
-       return <Target key={f.id} accessibilityLabel={'Choose '+f.name} onPress={()=>{action(f);if(mode==='recipe')setQuery(f.name)}} style={{borderBottomWidth:1,borderColor:palette.line,minHeight:62,flexDirection:'row',alignItems:'center',paddingVertical:10,gap:8}}>
-        <View style={{flex:1,gap:4}}><T style={{fontWeight:'700'}}>{f.name}</T>
-        <T kind="dim">Per 100 {f.unit??'g'} · Protein {macro(f.per100.protein)} · Fiber {macro(f.per100.fiber)}</T></View>
-        <T style={{fontSize:24,color:palette.signal}}>+</T>
-       </Target>
+      {foods.map((f) => {
+        const macro = (v?: number) => (v == null ? 'unknown' : format(v) + ' g');
+        return (
+          <Target
+            key={f.id}
+            accessibilityLabel={'Choose ' + f.name}
+            onPress={() => {
+              action(f);
+              if (mode === 'recipe') setQuery(f.name);
+            }}
+            style={{
+              borderBottomWidth: 1,
+              borderColor: palette.line,
+              minHeight: 62,
+              flexDirection: 'row',
+              alignItems: 'center',
+              paddingVertical: 10,
+              gap: 8,
+            }}
+          >
+            <View style={{ flex: 1, gap: 4 }}>
+              <T style={{ fontWeight: '700' }}>{f.name}</T>
+              <T kind="dim">
+                Per 100 {f.unit ?? 'g'} · Protein {macro(f.per100.protein)} · Fiber{' '}
+                {macro(f.per100.fiber)}
+              </T>
+            </View>
+            <T style={{ fontSize: 24, color: palette.signal }}>+</T>
+          </Target>
+        );
       })}
     </View>
   );
@@ -230,7 +253,11 @@ export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
   return (
     <Page>
       <T kind="title">{title}</T>
-      {mode !== 'diary' && <View style={{alignSelf:"flex-start"}}><Button title="Diary" icon="arrow-left" onPress={() => change('diary')} /></View>}
+      {mode !== 'diary' && (
+        <View style={{ alignSelf: 'flex-start' }}>
+          <Button title="Diary" icon="arrow-left" onPress={() => change('diary')} />
+        </View>
+      )}
       {!!error && <T>{error}</T>}
       {mode === 'diary' && (
         <>
@@ -410,7 +437,18 @@ export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
         <>
           <Card>
             <T kind="h">{selected.name}</T>
-            <Row>{(['protein','fiber','carbs','fat'] as const).map(k=>valid&&selected.per100[k]!=null?<Count key={k} value={number*selected.per100[k]!/100} suffix={'g '+k} style={{fontSize:20}}/>:null)}</Row>
+            <Row>
+              {(['protein', 'fiber', 'carbs', 'fat'] as const).map((k) =>
+                valid && selected.per100[k] != null ? (
+                  <Count
+                    key={k}
+                    value={(number * selected.per100[k]!) / 100}
+                    suffix={'g ' + k}
+                    style={{ fontSize: 20 }}
+                  />
+                ) : null,
+              )}
+            </Row>
             <T kind="dim">{selected.source}</T>
             {!!selected.imageUrl && (
               <Image
@@ -545,7 +583,13 @@ export function NutritionDiary({ value, onChange, startPhoto = false }: Props) {
             <T>Add weighed ingredients, then enter the weight of the finished dish.</T>
             <Field placeholder="Search ingredients" value={query} onChangeText={setQuery} />
             {foodButtons(
-              Array.from(new Map([...(query?[]:recent),...shown].filter(f=>!f.ingredients&&f.unit!=='ml').map(f=>[f.id,f])).values()).slice(0,query?8:4),
+              Array.from(
+                new Map(
+                  [...(query ? [] : recent), ...shown]
+                    .filter((f) => !f.ingredients && f.unit !== 'ml')
+                    .map((f) => [f.id, f]),
+                ).values(),
+              ).slice(0, query ? 8 : 4),
               setRecipeFood,
             )}
             <T>{recipeFood.name}</T>

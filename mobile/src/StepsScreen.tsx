@@ -1,6 +1,6 @@
-import {Dial} from './Dial';
-import {typography,motion} from './theme';
-import {ink} from './theme';
+import { Dial } from './Dial';
+import { typography, motion } from './theme';
+import { ink } from './theme';
 import { Target, useReducedMotion, useLayout, useViewport } from './design';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -75,9 +75,21 @@ function Bar({
 }
 
 export function StepsScreen() {
-  const [draft,editGoal]=useState<string|null>(null),[problem,fail]=useState(false);
-  const { goal,saveGoal,log, status, busy, resumeMode, hardware, select, warning, setManual, reload } =
-    useSteps();
+  const [draft, editGoal] = useState<string | null>(null),
+    [problem, fail] = useState(false);
+  const {
+    goal,
+    saveGoal,
+    log,
+    status,
+    busy,
+    resumeMode,
+    hardware,
+    select,
+    warning,
+    setManual,
+    reload,
+  } = useSteps();
   const c = usePalette(),
     reduced = useReducedMotion(),
     locale = useLocale();
@@ -200,22 +212,62 @@ export function StepsScreen() {
         style={{ borderRadius: 24, padding: 16, gap: 12, borderWidth: 1, borderColor: c.line }}
       >
         <Dial
-          key={key} goal={goal} today={today}
+          key={key}
+          goal={goal}
+          today={today}
           size={Math.min(wide ? 280 : 242, width - 76, Math.max(190, height * 0.275))}
           value={total(row)}
           caption={today ? 'STEPS TODAY' : date.toUpperCase()}
-
         />
         <Text style={{ textAlign: 'center', fontSize: 13, color: ink.ink, fontWeight: '600' }}>
-          {total(row)===0?'Start tracking or add steps below':Math.max(0, goal-total(row)).toLocaleString()+' steps left'}
+          {total(row) === 0
+            ? 'Start tracking or add steps below'
+            : Math.max(0, goal - total(row)).toLocaleString() + ' steps left'}
         </Text>
-        {draft===null?<Target accessibilityLabel="Edit daily step goal" onPress={()=>{editGoal(String(goal));fail(false)}} style={{minHeight:48,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:10}}><Text style={{color:ink.ink,fontWeight:'700'}}>Daily goal · {goal.toLocaleString()}</Text><Feather name="edit-2" color={ink.signal} size={15}/></Target>:
-        <View style={{backgroundColor:c.surface,padding:12,gap:8,borderRadius:16}}>
-         <Field value={draft} onChangeText={editGoal} placeholder="Daily step goal" autoFocus selectTextOnFocus keyboardType="number-pad" maxLength={6}/>
-         <Button title="Save goal" disabled={!/^[1-9]\d{0,5}$/.test(draft)} onPress={()=>void saveGoal(+draft).then(()=>editGoal(null)).catch(()=>fail(true))}/>
-         {problem&&<Body>Could not save. Try again.</Body>}
-         <Button title="Cancel" secondary onPress={()=>editGoal(null)}/>
-        </View>}
+        {draft === null ? (
+          <Target
+            accessibilityLabel="Edit daily step goal"
+            onPress={() => {
+              editGoal(String(goal));
+              fail(false);
+            }}
+            style={{
+              minHeight: 48,
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexDirection: 'row',
+              gap: 10,
+            }}
+          >
+            <Text style={{ color: ink.ink, fontWeight: '700' }}>
+              Daily goal · {goal.toLocaleString()}
+            </Text>
+            <Feather name="edit-2" color={ink.signal} size={15} />
+          </Target>
+        ) : (
+          <View style={{ backgroundColor: c.surface, padding: 12, gap: 8, borderRadius: 16 }}>
+            <Field
+              value={draft}
+              onChangeText={editGoal}
+              placeholder="Daily step goal"
+              autoFocus
+              selectTextOnFocus
+              keyboardType="number-pad"
+              maxLength={6}
+            />
+            <Button
+              title="Save goal"
+              disabled={!/^[1-9]\d{0,5}$/.test(draft)}
+              onPress={() =>
+                void saveGoal(+draft)
+                  .then(() => editGoal(null))
+                  .catch(() => fail(true))
+              }
+            />
+            {problem && <Body>Could not save. Try again.</Body>}
+            <Button title="Cancel" secondary onPress={() => editGoal(null)} />
+          </View>
+        )}
         {!today ? (
           <Button
             title="Back to today"

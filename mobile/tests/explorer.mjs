@@ -29,6 +29,8 @@ const test=String.raw`
  }
  cancelAnimationFrame(frame);frame=0;build(0);
  command('camera','side');verify(transition&&yaw===pi/2,'transition');
+ command('suspend',true);verify(frame===0,'suspended renderer');
+ command('suspend',false);verify(frame!==0,'resumed renderer');
  command('reduced',true);
  const seen=new Set();
  const hasLime=data=>{
@@ -58,6 +60,8 @@ const test=String.raw`
     verify(hasLime(mini.getContext('2d').getImageData(0,0,mini.width,mini.height).data),name+' thumbnail');
     document.querySelector('.cta').click();
     verify(events.at(-1).type==='exercises'&&events.at(-1).value===name,name+' CTA');
+    verify(zoom>1,name+' close-up');
+    button.click(); // Restore the view used to sample this set of picking coordinates.
     seen.add(name);
    }
  }

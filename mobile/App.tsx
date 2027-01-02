@@ -1,10 +1,10 @@
 import 'react-native-gesture-handler';
-import {useSharedValue} from 'react-native-reanimated';
-import {Offset} from './src/Scroll';
-import {Header,Navigation} from './src/Nav';
-import {GestureHandlerRootView} from 'react-native-gesture-handler';
-import {useFonts} from 'expo-font';
-import {MotionProvider} from './src/LiveTrace';
+import { useSharedValue } from 'react-native-reanimated';
+import { Offset } from './src/Scroll';
+import { Header, Navigation } from './src/Nav';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useFonts } from 'expo-font';
+import { MotionProvider } from './src/LiveTrace';
 import { Skeleton, useLayout, IconKey, Target, Viewport, Progress, typography } from './src/design';
 import { StepsScreen } from './src/StepsScreen';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -30,6 +30,7 @@ import * as Splash from 'expo-splash-screen';
 import type { Session } from '@supabase/supabase-js';
 import { LanguageContext } from './src/language';
 import { StepCounterProvider } from './src/StepCounter';
+import { AwardNotice } from './src/Milestones';
 import Onboarding from './src/Onboarding';
 import { ApplicationUpdates, UpdateCheckRecorder } from './src/ApplicationUpdates';
 import { restartBlock } from './src/updateModel';
@@ -49,35 +50,39 @@ Splash.setOptions({ duration: 400, fade: true });
 void Splash.preventAutoHideAsync().catch(() => {});
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export default function App() {
-  const [fonts, fontError]=useFonts({
-    BarlowExtra:require('@expo-google-fonts/barlow-condensed/800ExtraBold/BarlowCondensed_800ExtraBold.ttf'),
-    BarlowBold:require('@expo-google-fonts/barlow-condensed/700Bold/BarlowCondensed_700Bold.ttf'),
+  const [fonts, fontError] = useFonts({
+    BarlowExtra: require('@expo-google-fonts/barlow-condensed/800ExtraBold/BarlowCondensed_800ExtraBold.ttf'),
+    BarlowBold: require('@expo-google-fonts/barlow-condensed/700Bold/BarlowCondensed_700Bold.ttf'),
   });
   const [viewport, measure] = useState<{ width: number; height: number } | null>(null);
   if (!fonts && !fontError) return null;
   return (
-    <GestureHandlerRootView style={{flex:1}}><MotionProvider><SafeAreaProvider>
-      <UpdateCheckRecorder />
-      <View
-        style={{ flex: 1 }}
-        onLayout={({
-          nativeEvent: {
-            layout: { width, height },
-          },
-        }) => {
-          if (width && height && !Keyboard.isVisible())
-            measure((old) =>
-              old?.width === width && old.height === height ? old : { width, height },
-            );
-        }}
-      >
-        <Viewport.Provider value={viewport}>
-          <StepCounterProvider>
-            <Root />
-          </StepCounterProvider>
-        </Viewport.Provider>
-      </View>
-    </SafeAreaProvider></MotionProvider></GestureHandlerRootView>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <MotionProvider>
+        <SafeAreaProvider>
+          <UpdateCheckRecorder />
+          <View
+            style={{ flex: 1 }}
+            onLayout={({
+              nativeEvent: {
+                layout: { width, height },
+              },
+            }) => {
+              if (width && height && !Keyboard.isVisible())
+                measure((old) =>
+                  old?.width === width && old.height === height ? old : { width, height },
+                );
+            }}
+          >
+            <Viewport.Provider value={viewport}>
+              <StepCounterProvider>
+                <Root />
+              </StepCounterProvider>
+            </Viewport.Provider>
+          </View>
+        </SafeAreaProvider>
+      </MotionProvider>
+    </GestureHandlerRootView>
   );
 }
 function Root() {
@@ -124,14 +129,35 @@ function Root() {
     current.current = j;
     setJournal(j);
   };
+  const [award, announce] = useState('');
+  const celebrated = useRef(new Set<string>());
+  useEffect(() => {
+    if (!award) return;
+    const timer = setTimeout(() => announce(''), 3100);
+    return () => clearTimeout(timer);
+  }, [award]);
   const persist = (j: Journal) => {
+    const before = current.current;
+    const previousAwards = before ? milestones(before) : [];
+    const earned = before
+      ? milestones(j).filter(
+          ([title, done], i) =>
+            done && !previousAwards[i][1] && !celebrated.current.has(owner.current + title),
+        )
+      : [];
     const id = owner.current;
     show(j);
     setStatus('Saving…');
     writes.current = writes.current.catch(() => {}).then(() => save(id, j));
     void writes.current
       .then(() => {
-        if (owner.current === id) setStatus('Saved on device');
+        if (owner.current === id) {
+          setStatus('Saved on device');
+          if (earned.length) {
+            for (const [name] of earned) celebrated.current.add(id + name);
+            announce(earned.map(([name]) => name).join(' · '));
+          }
+        }
       })
       .catch((e) => {
         if (owner.current === id) {
@@ -141,11 +167,11 @@ function Root() {
       });
   };
   const [planDay, setPlanDay] = useState(0);
-  const scroll=useSharedValue(0);
-  const previous=useRef<Screen>('home');
+  const scroll = useSharedValue(0);
+  const previous = useRef<Screen>('home');
   const go = (s: Screen, offset = 0) => {
-    if(s!==screen)previous.current=screen;
-    scroll.value=0;
+    if (s !== screen) previous.current = screen;
+    scroll.value = 0;
     setPlanDay(offset);
     setEdit(false);
     setMuscle(undefined);
@@ -297,9 +323,14 @@ function Root() {
       clearInterval(repeat);
     };
   }, [journal, session]);
-  const back=()=>{
-    const dest=previous.current;previous.current='home';
-    setEdit(false);demoTo(undefined);setMuscle(undefined);scroll.value=0;screenTo(dest);
+  const back = () => {
+    const dest = previous.current;
+    previous.current = 'home';
+    setEdit(false);
+    demoTo(undefined);
+    setMuscle(undefined);
+    scroll.value = 0;
+    screenTo(dest);
   };
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -373,153 +404,161 @@ function Root() {
     });
     go('session');
   };
-  const props={go,screen,quick,back,active:!!journal?.training.active};
-  const focused=screen==='session'&&props.active;
+  const props = { go, screen, quick, back, active: !!journal?.training.active };
+  const focused = screen === 'session' && props.active;
   return (
-    <Offset.Provider value={scroll}><LanguageContext.Provider value={journal?.language ?? 'English'}>
-      <Theme.Provider value={c}>
-        <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
-          <StatusBar
-            barStyle={journal?.light ? 'dark-content' : 'light-content'}
-            backgroundColor={c.bg}
-          />
-          <KeyboardAvoidingView
-            style={{ flex: 1 }}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          >
-            {loading ? (
-              <View
-                style={{
-                  flex: 1,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 16,
-                }}
-              >
-                <Image
-                  source={require('./assets/monochrome.png')}
-                  style={{ width: 86, height: 86, borderRadius: 20, tintColor: c.signal }}
+    <Offset.Provider value={scroll}>
+      <LanguageContext.Provider value={journal?.language ?? 'English'}>
+        <Theme.Provider value={c}>
+          <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+            <StatusBar
+              barStyle={journal?.light ? 'dark-content' : 'light-content'}
+              backgroundColor={c.bg}
+            />
+            <KeyboardAvoidingView
+              style={{ flex: 1 }}
+              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            >
+              {loading ? (
+                <View
+                  style={{
+                    flex: 1,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 16,
+                  }}
+                >
+                  <Image
+                    source={require('./assets/monochrome.png')}
+                    style={{ width: 86, height: 86, borderRadius: 20, tintColor: c.signal }}
+                  />
+                  <Skeleton c={c} />
+                  <ActivityIndicator color={c.signal} />
+                </View>
+              ) : error ? (
+                <Page>
+                  <Title>Journal unavailable</Title>
+                  <Body>{error}</Body>
+                  <Button title="Try again" onPress={() => retry(attempt + 1)} />
+                </Page>
+              ) : !journal || edit ? (
+                <Onboarding
+                  initial={journal?.profile}
+                  onDone={applyProfile}
+                  onBack={journal ? () => setEdit(false) : undefined}
                 />
-                <Skeleton c={c}/><ActivityIndicator color={c.signal} />
-              </View>
-            ) : error ? (
-              <Page>
-                <Title>Journal unavailable</Title>
-                <Body>{error}</Body>
-                <Button title="Try again" onPress={() => retry(attempt + 1)} />
-              </Page>
-            ) : !journal || edit ? (
-              <Onboarding
-                initial={journal?.profile}
-                onDone={applyProfile}
-                onBack={journal ? () => setEdit(false) : undefined}
-              />
-            ) : (
-              <>
-                {!focused && (!compact||!['home','workouts','nutrition','profile'].includes(screen)) && screen!=='explore' && <Header {...props}/>}
-                <View style={{ flex: 1, flexDirection: rail ? 'row-reverse' : 'column' }}>
-                  <View style={{ flex: 1 }}>
-                    {screen === 'home' ? (
-                      <Home saveCoach={persist} j={journal} go={go} quick={quick} />
-                    ) : screen === 'steps' ? (
-                      <StepsScreen />
-                    ) : screen === 'explore' ? (
-                      <View style={{ flex: 1 }}>
-                        <Trainer
-                          exercise={demo}
-                          explorer={!demo}
-                          onMuscleSelect={(v) => {
-                            go('workouts');
-                            setMuscle(v);
+              ) : (
+                <>
+                  {!focused &&
+                    (!compact || !['home', 'workouts', 'nutrition', 'profile'].includes(screen)) &&
+                    screen !== 'explore' && <Header {...props} />}
+                  <View style={{ flex: 1, flexDirection: rail ? 'row-reverse' : 'column' }}>
+                    <View style={{ flex: 1 }}>
+                      {screen === 'home' ? (
+                        <Home saveCoach={persist} j={journal} go={go} quick={quick} />
+                      ) : screen === 'steps' ? (
+                        <StepsScreen />
+                      ) : screen === 'explore' ? (
+                        <View style={{ flex: 1 }}>
+                          <Trainer
+                            exercise={demo}
+                            explorer={!demo}
+                            onMuscleSelect={(v) => {
+                              go('workouts');
+                              setMuscle(v);
+                            }}
+                          />
+                        </View>
+                      ) : screen === 'updates' ? (
+                        <ApplicationUpdates
+                          signedIn={Boolean(session)}
+                          activeWorkout={Boolean(journal.training.active)}
+                          back={() => go('profile')}
+                          prepareRestart={async () => {
+                            const journalOwner = owner.current;
+                            // Drain writes in case another edit queued while the first promise settled.
+                            do {
+                              const pending = writes.current;
+                              await pending;
+                              if (pending === writes.current) break;
+                            } while (true);
+                            const blocked = restartBlock(
+                              Boolean(current.current?.training.active),
+                              busySync.current,
+                            );
+                            if (blocked || journalOwner !== owner.current)
+                              throw Error(blocked || 'The account changed. Check again.');
                           }}
                         />
-                      </View>
-                    ) : screen === 'updates' ? (
-                      <ApplicationUpdates
-                        signedIn={Boolean(session)}
-                        activeWorkout={Boolean(journal.training.active)}
-                        back={() => go('profile')}
-                        prepareRestart={async () => {
-                          const journalOwner = owner.current;
-                          // Drain writes in case another edit queued while the first promise settled.
-                          do {
-                            const pending = writes.current;
-                            await pending;
-                            if (pending === writes.current) break;
-                          } while (true);
-                          const blocked = restartBlock(
-                            Boolean(current.current?.training.active),
-                            busySync.current,
-                          );
-                          if (blocked || journalOwner !== owner.current)
-                            throw Error(blocked || 'The account changed. Check again.');
-                        }}
-                      />
-                    ) : screen === 'profile' ? (
-                      <ProfileView
-                        j={journal}
-                        update={persist}
-                        go={go}
-                        edit={() => setEdit(true)}
-                        session={session}
-                        status={status}
-                        sync={() => backup(true)}
-                        remove={remove}
-                        logout={logout}
-                      />
-                    ) : screen === 'form' ? (
-                      <FormAssistant light={journal.light} />
-                    ) : screen === 'achievements' ? (
-                      <Achievements j={journal} />
-                    ) : screen === 'photo' ||
-                      screen === 'nutrition' ||
-                      screen === 'reminders' ||
-                      screen === 'recovery' ? (
-                      <Wellness
-                        key={screen}
-                        startPhoto={screen === 'photo'}
-                        section={screen === 'photo' ? 'nutrition' : screen}
-                        light={journal.light}
-                        workoutDays={journal.training.week.flatMap((r, i) =>
-                          r.items.length ? [i] : [],
-                        )}
-                        value={journal.wellness}
-                        onPlanner={() => go('workouts')}
-                        onChange={(wellness) => persist({ ...current.current!, wellness })}
-                      />
-                    ) : (
-                      <Training
-                        view={screen} openSession={()=>go('session')} exitSession={()=>go('workouts')} explore={()=>go('explore')}
-                        initialOffset={planDay}
-                        data={journal.training}
-                        profile={journal.profile}
-                        notifications={journal.wellness.reminders}
-                        protein={getWellnessSummary(journal.wellness).protein}
-                        light={journal.light}
-                        muscle={muscle}
-                        onDemo={(id) => {
-                          go('explore');
-                          demoTo(id);
-                        }}
-                        onChange={(training) => persist({ ...current.current!, training })}
-                      />
-                    )}
+                      ) : screen === 'profile' ? (
+                        <ProfileView
+                          j={journal}
+                          update={persist}
+                          go={go}
+                          edit={() => setEdit(true)}
+                          session={session}
+                          status={status}
+                          sync={() => backup(true)}
+                          remove={remove}
+                          logout={logout}
+                        />
+                      ) : screen === 'form' ? (
+                        <FormAssistant light={journal.light} />
+                      ) : screen === 'achievements' ? (
+                        <Achievements j={journal} />
+                      ) : screen === 'photo' ||
+                        screen === 'nutrition' ||
+                        screen === 'reminders' ||
+                        screen === 'recovery' ? (
+                        <Wellness
+                          key={screen}
+                          startPhoto={screen === 'photo'}
+                          section={screen === 'photo' ? 'nutrition' : screen}
+                          light={journal.light}
+                          workoutDays={journal.training.week.flatMap((r, i) =>
+                            r.items.length ? [i] : [],
+                          )}
+                          value={journal.wellness}
+                          onPlanner={() => go('workouts')}
+                          onChange={(wellness) => persist({ ...current.current!, wellness })}
+                        />
+                      ) : (
+                        <Training
+                          view={screen}
+                          openSession={() => go('session')}
+                          exitSession={() => go('workouts')}
+                          explore={() => go('explore')}
+                          initialOffset={planDay}
+                          data={journal.training}
+                          profile={journal.profile}
+                          notifications={journal.wellness.reminders}
+                          protein={getWellnessSummary(journal.wellness).protein}
+                          light={journal.light}
+                          muscle={muscle}
+                          onDemo={(id) => {
+                            go('explore');
+                            demoTo(id);
+                          }}
+                          onChange={(training) => persist({ ...current.current!, training })}
+                        />
+                      )}
+                    </View>
+                    {!focused && screen !== 'steps' && <Navigation {...props} />}
                   </View>
-                  {!focused&&screen!=='steps'&&<Navigation {...props}/>}
-                </View>
-              </>
-            )}
-          </KeyboardAvoidingView>
-        </SafeAreaView>
-      </Theme.Provider>
-    </LanguageContext.Provider></Offset.Provider>
+                </>
+              )}
+            </KeyboardAvoidingView>
+            {!!award && <AwardNotice key={award} name={award} />}
+          </SafeAreaView>
+        </Theme.Provider>
+      </LanguageContext.Provider>
+    </Offset.Provider>
   );
 }
-function Achievements({ j }: { j: Journal }) {
-  const c = j.light ? bright : dark;
+function milestones(j: Journal) {
   const sessions = j.training.history.filter((s) => s.items.some((i) => i.records.length));
-  const dates = new Set(sessions.map((s) => new Date(s.started).toDateString()));
-  const awards = [
+  const dates = new Set(sessions.map((s) => new Date(s.ended ?? s.started).toDateString()));
+  return [
     ['First session', sessions.length > 0, 'Log your first workout set and finish the session.'],
     [
       'Recovery check-in',
@@ -537,9 +576,14 @@ function Achievements({ j }: { j: Journal }) {
       'Record activity on three different days, at your own pace.',
     ],
   ] as const;
+}
+function Achievements({ j }: { j: Journal }) {
+  const c = j.light ? bright : dark;
+  const awards = milestones(j);
   return (
     <Page>
-      <Title>Achievements</Title><Body>All-time milestones · Includes workouts outside your progress window.</Body>
+      <Title>Achievements</Title>
+      <Body>All-time milestones · Includes workouts outside your progress window.</Body>
       <Label>
         {awards.filter((a) => a[1]).length} OF {awards.length} EARNED
       </Label>

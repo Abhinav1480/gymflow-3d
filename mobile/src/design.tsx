@@ -1,4 +1,4 @@
-import {ink} from './theme';
+import { ink } from './theme';
 import React, { useEffect, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -55,19 +55,27 @@ export function useReducedMotion() {
 }
 type Palette = typeof dark;
 type Icon = React.ComponentProps<typeof Feather>['name'];
-const AnimatedPress=Animated.createAnimatedComponent(Pressable);
+const AnimatedPress = Animated.createAnimatedComponent(Pressable);
 export function Target({ style, onFocus, onBlur, ...props }: PressableProps) {
   const quiet = useMotionOff();
   const scale = useSharedValue(1);
-  const animated = useAnimatedStyle(()=>({transform:[{scale:scale.value}]}));
-  const [pressed,press]=useState(false);
+  const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const [pressed, press] = useState(false);
   const [focused, set] = useState(false);
   return (
     <AnimatedPress
       accessibilityRole="button"
       {...props}
-      onPressIn={e=>{press(true);scale.value=quiet?1:withSpring(.97,motion.snappy);props.onPressIn?.(e)}}
-      onPressOut={e=>{press(false);scale.value=quiet?1:withSpring(1,motion.snappy);props.onPressOut?.(e)}}
+      onPressIn={(e) => {
+        press(true);
+        scale.value = quiet ? 1 : withSpring(0.97, motion.snappy);
+        props.onPressIn?.(e);
+      }}
+      onPressOut={(e) => {
+        press(false);
+        scale.value = quiet ? 1 : withSpring(1, motion.snappy);
+        props.onPressOut?.(e);
+      }}
       onFocus={(e) => {
         set(true);
         onFocus?.(e);
@@ -77,8 +85,9 @@ export function Target({ style, onFocus, onBlur, ...props }: PressableProps) {
         onBlur?.(e);
       }}
       style={[
-        typeof style === 'function' ? style({pressed}) : style,
-        animated, pressed && { opacity: 0.78 },
+        typeof style === 'function' ? style({ pressed }) : style,
+        animated,
+        pressed && { opacity: 0.78 },
         focused && {
           borderColor: '#6695FF',
           borderWidth: 2,
@@ -238,11 +247,29 @@ export function Progress({
   c: Palette;
 }) {
   const fraction = Math.max(0, Math.min(1, value / Math.max(1, max)));
-  return <LiveTrace label={label} fraction={fraction} height={12} track={c.line} color={c.signal}/>;
+  return (
+    <LiveTrace label={label} fraction={fraction} height={12} track={c.line} color={c.signal} />
+  );
 }
 
-export function Skeleton({c}:{c:Palette}){
- return <View accessible accessibilityLabel="Loading" style={{gap:12,padding:24,width:'100%',maxWidth:520}}>
- {(['37%','100%','70%'] as const).map((width,i)=><View key={i} style={{height:i===1?128:16,width,backgroundColor:c.surface,borderRadius:16}}/>)}
- </View>
+export function Skeleton({ c }: { c: Palette }) {
+  return (
+    <View
+      accessible
+      accessibilityLabel="Loading"
+      style={{ gap: 12, padding: 24, width: '100%', maxWidth: 520 }}
+    >
+      {(['37%', '100%', '70%'] as const).map((width, i) => (
+        <View
+          key={i}
+          style={{
+            height: i === 1 ? 128 : 16,
+            width,
+            backgroundColor: c.surface,
+            borderRadius: 16,
+          }}
+        />
+      ))}
+    </View>
+  );
 }

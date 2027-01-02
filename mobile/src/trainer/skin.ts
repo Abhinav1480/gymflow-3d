@@ -86,7 +86,7 @@ function linkSkin(){
  return program;
 }
 const skinProgram=linkSkin(),skinUniform=name=>gl.getUniformLocation(skinProgram,name);
-const skinU={closed:skinUniform('closedPalm'),atlas:skinUniform('inAtlas'),camera:skinUniform('camera'),bones:skinUniform('bones[0]'),light:skinUniform('light'),eye:skinUniform('eye'),anatomy:skinUniform('anatomical'),tints:skinUniform('tints[0]'),pick:skinUniform('pickId')};
+const skinU={fill:skinUniform('fillProgress'),closed:skinUniform('closedPalm'),atlas:skinUniform('inAtlas'),camera:skinUniform('camera'),bones:skinUniform('bones[0]'),light:skinUniform('light'),eye:skinUniform('eye'),anatomy:skinUniform('anatomical'),tints:skinUniform('tints[0]'),pick:skinUniform('pickId')};
 for(const a of attributes)a.location=gl.getAttribLocation(skinProgram,a.name);
 const rotateVector=(m,v)=>[0,1,2].map(i=>m[i]*v[0]+m[4+i]*v[1]+m[8+i]*v[2]);
 function getRotation(m){return axes(m.slice(0,3),m.slice(4,7),m.slice(8,11),[0,0,0])}
@@ -160,7 +160,7 @@ let glow=1;function drawSkin(camera,eye,picking,azimuth){
  gl.uniform1f(skinU.closed,id==='dumbbell-chest-press'?1:0);gl.uniform1f(skinU.atlas,exploring?1:0);gl.uniformMatrix4fv(skinU.camera,false,camera);gl.uniformMatrix4fv(skinU.bones,false,palette);
  gl.uniform3fv(skinU.eye,eye);gl.uniform3fv(skinU.light,unit([.76*sin(azimuth-.57),.78,.76*cos(azimuth-.57)]));gl.uniform1f(skinU.anatomy,anatomy?(exploring?2:1):0);
  const main=primaryRegions||regionFamilies[primary]||[primary],helper=secondaryRegions||regionFamilies[secondary]||[secondary];
- gl.uniform1fv(skinU.tints,new Float32Array([0,...groups.map(g=>(g===selected||(exploring&&explorerGroups[selected]?.includes(g))||(!exploring&&selected==='Chest'&&g==='Upper chest'))?2*glow:main.includes(g)?2:helper.includes(g)?1:0)]));
+ gl.uniform1f(skinU.fill,glow);gl.uniform1fv(skinU.tints,new Float32Array([0,...groups.map(g=>(g===selected||(exploring&&explorerGroups[selected]?.includes(g))||(!exploring&&selected==='Chest'&&g==='Upper chest'))?2:main.includes(g)?2:helper.includes(g)?1:0)]));
  for(const a of attributes){if(a.location<0)continue;gl.enableVertexAttribArray(a.location);gl.bindBuffer(gl.ARRAY_BUFFER,a.buffer);gl.vertexAttribPointer(a.location,a.size,a.type,a.normalized,a.stride,0)}
  if(picking&&cfg.explorer){
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,athleteIndices);
