@@ -224,7 +224,7 @@ void main(){
  vec3 fabric=vec3(.119,.132,.16)*(.98-.33*band+.09*fold+.28*stitch);
  fabric+=vec3(.052)*side*(1.-smoothstep(-aa,aa,trim));
  float piping=side*(1.-smoothstep(1.,2.+aa,abs(trim)))*smoothstep(1.,10.,hem);
- fabric=mix(fabric,vec3(.70,.91,.32),.87*piping);
+ fabric=mix(fabric,anatomical>.5?vec3(.70,.91,.32):vec3(.39,.41,.44),.87*piping);
  // Preserve the exercise overlay for covered muscle groups.
  if(anatomical>.5)fabric=mix(fabric,dye,.85*smoothstep(.5,1.,paint)*smoothstep(-1.,3.,ridge)*definition);
  dye=mix(dye,fabric,shorts);

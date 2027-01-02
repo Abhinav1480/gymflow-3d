@@ -40,6 +40,17 @@ subprojects { child ->
         // Windows short names can make clang++ select the C linker driver.`
       );
     }
+    // RelWithDebInfo under node_modules leaves too little room for Ninja's object names.
+    // Put intermediate CMake output in the ignored Android tree for this checkout.
+    if (!mod.modResults.contents.includes('buildStagingDirectory = rootProject.file(".cxx/rea")')) {
+      const anchor = '// Windows short names can make clang++ select the C linker driver.';
+      mod.modResults.contents = mod.modResults.contents.replace(anchor, [
+        'if (child.name == "react-native-reanimated") {',
+        '          android.externalNativeBuild.cmake.buildStagingDirectory = rootProject.file(".cxx/rea")',
+        '        }',
+        '        ' + anchor
+      ].join('\n'));
+    }
     return mod;
   });
 }
