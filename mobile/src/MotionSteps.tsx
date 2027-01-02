@@ -1,9 +1,18 @@
 import React, { useEffect, useRef } from 'react';
+import { requireOptionalNativeModule } from 'expo';
 import { WebView } from 'react-native-webview';
 import { gaitDetector } from './stepModel';
 
-// The installed Android build already includes WebView. A local secure
-// document provides DeviceMotion without an extra Android library or network.
+const native = requireOptionalNativeModule<{
+  startMotion?(): boolean;
+  stopMotion(): void;
+  addListener(
+    name: 'motionSamples',
+    cb: (event: { samples: number[][] }) => void,
+  ): { remove(): void };
+}>('GymFlowVision');
+
+// Compatibility path for an older installation without native samples.
 const source = {
   baseUrl: 'https://localhost/',
   html:
@@ -23,11 +32,34 @@ export function MotionSteps({
   const detect = useRef(gaitDetector());
   const last = useRef(Date.now());
   useEffect(() => {
+    let live = true;
+    let subscription: { remove(): void } | undefined;
+    if (native?.startMotion) {
+      try {
+        const step = gaitDetector();
+        subscription = native.addListener('motionSamples', ({ samples }) => {
+          if (!live) return;
+          let count = 0;
+          for (const [time, magnitude] of samples) count += step(time, magnitude);
+          last.current = Date.now();
+          onBatch(count);
+        });
+        if (!native.startMotion()) onFail();
+      } catch {
+        onFail();
+      }
+    }
     const timer = setInterval(() => {
       if (Date.now() - last.current > 8500) onFail();
     }, 1000);
-    return () => clearInterval(timer);
-  }, [onFail]);
+    return () => {
+      live = false;
+      clearInterval(timer);
+      subscription?.remove();
+      if (native?.startMotion) native.stopMotion();
+    };
+  }, [onFail, onBatch]);
+  if (native?.startMotion) return null;
   return (
     <WebView
       source={source}
@@ -51,8 +83,7 @@ export function MotionSteps({
       onMessage={(event) => {
         try {
           const samples = JSON.parse(event.nativeEvent.data);
-          if (!Array.isArray(samples) || !samples.length || samples.length > 32)
-            return;
+          if (!Array.isArray(samples) || !samples.length || samples.length > 32) return;
           let steps = 0;
           for (const [time, acc] of samples) steps += detect.current(time, acc);
           last.current = Date.now();

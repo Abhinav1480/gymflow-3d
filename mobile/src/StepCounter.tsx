@@ -9,7 +9,8 @@ import { MotionSteps } from './MotionSteps';
 import {
   changeSource,
   reading,
-  replaceDay,
+  addDetected,
+  sensorWatch,
   restore,
   roll,
   total,
@@ -20,8 +21,12 @@ import {
 type Steps = {
   hasStepSensor?(): boolean;
   startSteps(): boolean;
+  startMotion?(): boolean;
   stopSteps(): void;
-  addListener(name: 'stepReading', fn: (event: { raw: number }) => void): { remove(): void };
+  addListener(
+    name: 'stepReading',
+    fn: (event: { raw?: number; delta?: number }) => void,
+  ): { remove(): void };
 };
 const android = Platform.OS === 'android';
 const native = android ? requireOptionalNativeModule<Steps>('GymFlowVision') : null;
@@ -90,6 +95,7 @@ export function StepCounterProvider({ children }: { children: React.ReactNode })
   const [attempt, retry] = useState(0);
   const [active, setActive] = useState(AppState.currentState === 'active');
   const [motion, setMotion] = useState(false);
+  const watch = useRef(sensorWatch());
   const [loaded, setLoaded] = useState(false);
 
   const save = useCallback((next: StepLog) => {
@@ -148,12 +154,19 @@ export function StepCounterProvider({ children }: { children: React.ReactNode })
   useEffect(() => {
     setMotion(false);
     if (!loaded || !active || mode === 'off') return;
+    watch.current = sensorWatch();
     let alive = true;
+    function estimateInstead() {
+      if (!alive || current.current.mode !== 'sensor') return;
+      save(changeSource(current.current, 'motion'));
+      report('connecting');
+    }
     let listener: { remove(): void } | undefined;
     async function start() {
       report('connecting');
       try {
-        const permitted = !needsPermission || (await PermissionsAndroid.check(permission));
+        const permitted =
+          mode === 'motion' || !needsPermission || (await PermissionsAndroid.check(permission));
         if (!alive) return;
         if (!permitted) {
           save(changeSource(current.current, 'off'));
@@ -167,18 +180,26 @@ export function StepCounterProvider({ children }: { children: React.ReactNode })
           return;
         }
         if (!available || !native) {
-          report('unavailable');
+          estimateInstead();
           return;
         }
-        listener = native.addListener('stepReading', ({ raw }) => {
-          if (!alive || !Number.isSafeInteger(raw) || raw < 0 || current.current.mode !== 'sensor')
-            return;
-          save(reading(current.current, raw));
-          report('counting');
+        listener = native.addListener('stepReading', ({ raw, delta }) => {
+          const before = current.current;
+          if (!alive || before.mode !== 'sensor') return;
+          const next = delta === 1 ? addDetected(before, 'sensor', 1) : reading(before, raw ?? NaN);
+          if (next === before) return;
+          save(next);
+          if (next.days[next.day].sensor > (before.days[next.day]?.sensor ?? 0)) {
+            watch.current.confirmed(Date.now());
+            report('counting');
+          }
         });
-        report(native.startSteps() ? 'waiting' : 'unavailable');
+        if (!native.startSteps()) return estimateInstead();
+        report('waiting');
+        // Monitor actual walking during silent hardware periods, never add both feeds.
+        if (native.startMotion) setMotion(true);
       } catch {
-        if (alive) report('unavailable');
+        if (alive) estimateInstead();
       }
     }
     void start();
@@ -193,7 +214,11 @@ export function StepCounterProvider({ children }: { children: React.ReactNode })
     if (busy || !loaded) return;
     setBusy(true);
     try {
-      if (requested !== 'off' && needsPermission && !(await PermissionsAndroid.check(permission))) {
+      if (
+        requested === 'sensor' &&
+        needsPermission &&
+        !(await PermissionsAndroid.check(permission))
+      ) {
         if ((await PermissionsAndroid.request(permission)) !== PermissionsAndroid.RESULTS.GRANTED) {
           save(changeSource(current.current, 'off'));
           report('denied');
@@ -224,19 +249,28 @@ export function StepCounterProvider({ children }: { children: React.ReactNode })
   }
   const onBatch = useCallback(
     (n: number) => {
-      if (current.current.mode !== 'motion') return;
-      report('counting');
-      if (n > 0) {
-        const data = roll(current.current),
-          row = data.days[data.day];
-        save(replaceDay(data, { ...row, motion: row.motion + n }));
+      const data = roll(current.current);
+      if (data.day !== current.current.day) {
+        watch.current = sensorWatch();
+        save(data);
       }
+      if (data.mode === 'sensor') {
+        const credit = watch.current.motion(n, Date.now());
+        if (credit) {
+          save(addDetected(changeSource(data, 'motion'), 'motion', credit));
+          report('counting');
+        }
+        return;
+      }
+      if (data.mode !== 'motion') return;
+      report('counting');
+      if (n > 0) save(addDetected(data, 'motion', n));
     },
     [save],
   );
   const onFail = useCallback(() => {
     setMotion(false);
-    report('unavailable');
+    if (current.current.mode === 'motion') report('unavailable');
   }, []);
   return (
     <Context.Provider
@@ -258,7 +292,7 @@ export function StepCounterProvider({ children }: { children: React.ReactNode })
       }}
     >
       {children}
-      {motion && active && mode === 'motion' && <MotionSteps onBatch={onBatch} onFail={onFail} />}
+      {motion && active && mode !== 'off' && <MotionSteps onBatch={onBatch} onFail={onFail} />}
     </Context.Provider>
   );
 }

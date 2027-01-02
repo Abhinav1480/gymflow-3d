@@ -1,6 +1,6 @@
 {
   "name": "gymflow-3d",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "expo": { "install": { "exclude": ["react-native-reanimated"] } },
   "private": true,
   "main": "expo/AppEntry",

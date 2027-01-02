@@ -7,6 +7,7 @@ import { ImageBackground, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { LinearGradient } from 'expo-linear-gradient';
 import Coach from './Coach';
+import { StepFloat } from './Dial';
 import { useSteps } from './StepCounter';
 import { total } from './stepModel';
 import { LiveTrace, useMotionOff } from './LiveTrace';
@@ -96,7 +97,7 @@ export function Home({
   quick: () => void;
 }) {
   const heroTitle = React.useRef<View>(null);
-  const { goal, log } = useSteps();
+  const { goal, log, status: stepStatus } = useSteps();
   const steps = log.days[log.day] ? total(log.days[log.day]) : 0;
   const [proteinGoal, setGoal] = useState(0),
     [draft, type] = useState<string | null>(null),
@@ -400,6 +401,9 @@ export function Home({
                 >
                   {stat}
                 </Text>
+                {to === 'steps' && (stepStatus === 'waiting' || stepStatus === 'counting') && (
+                  <StepFloat small count={steps} />
+                )}
               </View>
               <Text style={{ fontSize: 13, fontWeight: '700', color: c.ink }}>{label}</Text>
               <Text style={{ color: c.muted, fontSize: 11 }}>

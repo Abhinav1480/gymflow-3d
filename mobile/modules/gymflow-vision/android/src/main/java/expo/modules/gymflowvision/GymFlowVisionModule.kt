@@ -1,6 +1,10 @@
 package expo.modules.gymflowvision
 
 import android.net.Uri
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.label.ImageLabeling
@@ -11,11 +15,47 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
 class GymFlowVisionModule : Module() {
-  private var stepManager: android.hardware.SensorManager? = null
+  private var stepManager: SensorManager? = null
+  private var motionManager: SensorManager? = null
+  private var motionListener: SensorEventListener? = null
+  private fun stopMotion() {
+    motionListener?.let { motionManager?.unregisterListener(it) }
+    motionManager = null
+    motionListener = null
+  }
+
+  // Send timestamped magnitudes in small batches, never orientation or location.
+  // Use a fresh buffer per subscription so pause/resume cannot replay old samples.
+  private fun startMotion(): Boolean {
+    stopMotion()
+    val manager = manager()
+    val sensor = manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return false
+    val listener = object : SensorEventListener {
+      val batch = ArrayList<List<Double>>(10)
+      override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+      override fun onSensorChanged(event: SensorEvent) {
+        val x = event.values[0].toDouble()
+        val y = event.values[1].toDouble()
+        val z = event.values[2].toDouble()
+        val ms = event.timestamp / 1_000_000.0
+        batch.add(listOf(ms, kotlin.math.sqrt(x*x + y*y + z*z)))
+        if (batch.size >= 10 || ms - batch.first()[0] >= 180.0) {
+          sendEvent("motionSamples", mapOf("samples" to batch.toList()))
+          batch.clear()
+        }
+      }
+    }
+    if (!manager.registerListener(listener, sensor, 20_000)) return false
+    motionManager = manager
+    motionListener = listener
+    return true
+  }
   private val stepListener = object : android.hardware.SensorEventListener {
     override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) = Unit
     override fun onSensorChanged(event: android.hardware.SensorEvent) {
-      sendEvent("stepReading", mapOf("raw" to event.values[0].toDouble()))
+      if (event.sensor.type == Sensor.TYPE_STEP_DETECTOR) {
+        if (event.values[0] == 1f) sendEvent("stepReading", mapOf("delta" to 1))
+      } else sendEvent("stepReading", mapOf("raw" to event.values[0].toDouble()))
     }
   }
   private fun stopSteps() {
@@ -40,13 +80,17 @@ class GymFlowVisionModule : Module() {
   }
   override fun definition() = ModuleDefinition {
     Name("GymFlowVision")
-    Events("stepReading")
-    Function("hasStepSensor") { manager().getDefaultSensor(android.hardware.Sensor.TYPE_STEP_COUNTER) != null }
+    Events("stepReading", "motionSamples")
+    Function("startMotion") { startMotion() }
+    Function("stopMotion") { stopMotion() }
+    Function("hasStepSensor") { manager().getDefaultSensor(Sensor.TYPE_STEP_COUNTER) != null || manager().getDefaultSensor(Sensor.TYPE_STEP_DETECTOR) != null }
     Function("startSteps") {
       stopSteps()
       val manager = manager()
-      val sensor = manager.getDefaultSensor(android.hardware.Sensor.TYPE_STEP_COUNTER)
-      val registered = sensor != null && manager.registerListener(stepListener, sensor, android.hardware.SensorManager.SENSOR_DELAY_NORMAL)
+      val registered = listOf(Sensor.TYPE_STEP_COUNTER, Sensor.TYPE_STEP_DETECTOR).any { type ->
+        val sensor = manager.getDefaultSensor(type)
+        sensor != null && manager.registerListener(stepListener, sensor, SensorManager.SENSOR_DELAY_NORMAL)
+      }
       if (registered) stepManager = manager
       registered
     }
@@ -68,7 +112,7 @@ class GymFlowVisionModule : Module() {
         names[p.landmarkType]?.let { name -> mapOf("name" to name,"x" to p.position.x / width, "y" to p.position.y / height,"confidence" to p.inFrameLikelihood) }
       }
     }
-    OnDestroy { stopSteps(); pose.close(); classifier.close() }
+    OnDestroy { stopSteps(); stopMotion(); pose.close(); classifier.close() }
   }
 }
 

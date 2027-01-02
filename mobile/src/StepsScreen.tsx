@@ -133,7 +133,7 @@ export function StepsScreen() {
               : resumeMode
                 ? 'Resume tracking'
                 : motion
-                  ? 'Start motion estimate'
+                  ? 'Start counting'
                   : 'Start counting';
   const caption = {
     loading: 'Loading',
@@ -214,6 +214,7 @@ export function StepsScreen() {
         <Dial
           key={key}
           goal={goal}
+          tracked={running ? row.sensor + row.motion : undefined}
           today={today}
           size={Math.min(wide ? 280 : 242, width - 76, Math.max(190, height * 0.275))}
           value={total(row)}
@@ -221,7 +222,11 @@ export function StepsScreen() {
         />
         <Text style={{ textAlign: 'center', fontSize: 13, color: ink.ink, fontWeight: '600' }}>
           {total(row) === 0
-            ? 'Start tracking or add steps below'
+            ? !today
+              ? 'No steps recorded'
+              : running
+                ? 'Walk with your phone'
+                : 'Start tracking or add steps below'
             : Math.max(0, goal - total(row)).toLocaleString() + ' steps left'}
         </Text>
         {draft === null ? (
@@ -302,16 +307,16 @@ export function StepsScreen() {
             : !canRead
               ? 'Enter steps from your phone or watch below.'
               : status === 'denied'
-                ? 'Allow Physical activity in Android settings, then try again.'
+                ? 'Allow Physical activity for the Android sensor, or choose the motion estimate below.'
                 : status === 'unavailable'
                   ? motion
                     ? 'No motion data received. Try again or enter a count below.'
                     : 'The step sensor did not start. Try the motion estimate below.'
                   : motion
-                    ? 'Keep Forge open and the screen on. Walk three steady steps to begin.'
+                    ? 'Motion estimate · Keep Forge open with the screen on. Carry your phone and walk at least three steady steps.'
                     : status === 'waiting'
-                      ? 'Walk with your phone. Android may send the first reading after several steps.'
-                      : 'Uses the Android step sensor. Counts can arrive in batches. Background coverage varies by phone.'}
+                      ? 'Walk with your phone. If Android stays silent during a walk, Forge will try a motion estimate.'
+                      : 'Android step sensor · Counts may arrive in batches. Keep Forge open for reliable tracking.'}
         </Text>
       </LinearGradient>
       {today &&
@@ -389,7 +394,7 @@ export function StepsScreen() {
       {status === 'denied' && (
         <Button secondary title="Android settings" onPress={() => void Linking.openSettings()} />
       )}
-      {canRead && hardware && status !== 'denied' && (
+      {canRead && hardware && today && (
         <Button
           secondary
           disabled={busy}

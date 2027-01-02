@@ -22,11 +22,7 @@ const valid = (n: unknown): n is number =>
 
 // Only retain seven local calendar days. Never attribute an overnight sensor
 // difference to one day, because a cumulative reading has no step timestamps.
-export function restore(
-  raw: string | null,
-  optedIn: boolean,
-  now = new Date(),
-): StepLog {
+export function restore(raw: string | null, optedIn: boolean, now = new Date()): StepLog {
   const old = raw ? JSON.parse(raw) : null;
   const day = localDay(now);
   const days: Record<string, Day> = {};
@@ -57,9 +53,7 @@ export function restore(
     days,
     mode,
     previous:
-      mode === 'sensor' && day === old?.day && valid(old?.previous)
-        ? old.previous
-        : undefined,
+      mode === 'sensor' && day === old?.day && valid(old?.previous) ? old.previous : undefined,
   };
 }
 export function roll(log: StepLog, now = new Date()) {
@@ -76,10 +70,7 @@ export function reading(log: StepLog, raw: number, now = new Date()): StepLog {
   if (log.mode !== 'sensor' || !valid(raw)) return log;
   const next = roll(log, now);
   if (next.previous === raw) return next;
-  const delta =
-    next.previous === undefined || raw < next.previous
-      ? 0
-      : raw - next.previous;
+  const delta = next.previous === undefined || raw < next.previous ? 0 : raw - next.previous;
   const row = next.days[next.day];
   return {
     ...replaceDay(next, { ...row, sensor: row.sensor + delta }),
@@ -119,15 +110,12 @@ export function gaitDetector() {
     gravity += (magnitude - gravity) * (1 - Math.exp(-dt / 750));
     signal += (magnitude - gravity - signal) * (1 - Math.exp(-dt / 45));
     if (signal < 0.18) armed = true;
-    if (!armed || signal < 1.12) return 0;
+    if (!armed || signal < 0.78) return 0;
     armed = false;
     const gap = time - lastPeak;
     if (gap < 275) return 0;
     lastPeak = time;
-    if (
-      gap > 1100 ||
-      (interval && Math.abs(gap - interval) > 0.44 * interval)
-    ) {
+    if (gap > 1100 || (interval && Math.abs(gap - interval) > 0.44 * interval)) {
       streak = 1;
       interval = 0;
       return 0;
@@ -136,4 +124,41 @@ export function gaitDetector() {
     streak++;
     return streak === 3 ? 3 : streak > 3 ? 1 : 0;
   };
+}
+
+// A cumulative step sensor can register successfully yet never advance. Give
+// Android time to batch events. Only commit one source for any walking interval.
+export function sensorWatch() {
+  let first: number | undefined;
+  let pending = 0;
+  let ignoreUntil = 0;
+  return {
+    confirmed(now: number) {
+      first = undefined;
+      pending = 0;
+      ignoreUntil = now + 450;
+    },
+    motion(n: number, now: number) {
+      if (now < ignoreUntil || !valid(n)) return 0;
+      if (n && first === undefined) first = now;
+      pending += n;
+      if (first === undefined || now - first < 12000) return 0;
+      const credit = pending >= 6 ? pending : 0;
+      pending = 0;
+      first = undefined;
+      return credit;
+    },
+  };
+}
+
+export function addDetected(
+  log: StepLog,
+  source: 'motion' | 'sensor',
+  n: number,
+  now = new Date(),
+) {
+  if (!valid(n) || !n || log.mode !== source) return log;
+  const next = roll(log, now);
+  const row = next.days[next.day];
+  return replaceDay({ ...next, previous: undefined }, { ...row, [source]: row[source] + n });
 }

@@ -1,9 +1,12 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useRef } from 'react';
 import { View, Text } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withTiming,
+  withRepeat,
+  interpolate,
   withSequence,
   cancelAnimation,
 } from 'react-native-reanimated';
@@ -53,18 +56,104 @@ function Digit({ n, size }: { n: number; size: number }) {
     </View>
   );
 }
+// The floating shoe signals an active tracker. Only measured changes create a +N.
+export function StepFloat({ count, small = false }: { count: number; small?: boolean }) {
+  const quiet = useMotionOff();
+  const lift = useSharedValue(0),
+    rise = useSharedValue(1);
+  const prev = useRef(count);
+  const [delta, set] = React.useState(0);
+  useEffect(() => {
+    lift.value = quiet ? 0 : withRepeat(withTiming(1, { duration: 1400 }), -1, true);
+    return () => cancelAnimation(lift);
+  }, [quiet, lift]);
+  useEffect(() => {
+    const n = count - prev.current;
+    prev.current = count;
+    if (quiet) {
+      rise.value = 1;
+      return;
+    }
+    if (n <= 0 || small) return;
+    set(n);
+    rise.value = 0;
+    rise.value = withTiming(1, { duration: 940, easing: dataEase });
+  }, [count, quiet, small, rise]);
+  const bob = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: lift.value * (small ? -3 : -6) },
+      { rotate: lift.value * 8 - 4 + 'deg' },
+    ],
+  }));
+  const fly = useAnimatedStyle(() => ({
+    opacity: interpolate(rise.value, [0, 0.12, 0.65, 1], [0, 1, 1, 0]),
+    transform: [{ translateY: -rise.value * 22 }],
+  }));
+  const d = small ? 22 : 36;
+  return (
+    <View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{
+        position: 'absolute',
+        right: '3%',
+        top: '12%',
+        alignItems: 'center',
+        width: d,
+        height: d,
+      }}
+    >
+      <Animated.View
+        style={[
+          {
+            borderRadius: d / 2,
+            width: d,
+            height: d,
+            backgroundColor: dark.signal,
+            borderColor: dark.bg,
+            borderWidth: 2,
+            justifyContent: 'center',
+            alignItems: 'center',
+          },
+          bob,
+        ]}
+      >
+        <Ionicons name="footsteps" color={dark.bg} size={small ? 12 : 19} />
+      </Animated.View>
+      {!!delta && !small && (
+        <Animated.Text
+          style={[
+            {
+              position: 'absolute',
+              bottom: d - 4,
+              color: dark.signal,
+              fontWeight: '800',
+              fontSize: 16,
+            },
+            fly,
+          ]}
+        >
+          +{delta}
+        </Animated.Text>
+      )}
+    </View>
+  );
+}
 export function Dial({
   value,
   size,
   goal,
   caption,
   today,
+  tracked,
 }: {
   value: number;
   size: number;
   goal: number;
   caption: string;
   today: boolean;
+  tracked?: number;
 }) {
   const prev = useRef({ value, goal }),
     pulsed = useRef(false),
@@ -115,6 +204,7 @@ export function Dial({
           ticks={80}
         />
       </View>
+      {today && tracked !== undefined && <StepFloat count={tracked} />}
       <Text style={[typography.label, { color: dark.muted }]}>{caption}</Text>
       <View
         accessible={false}
